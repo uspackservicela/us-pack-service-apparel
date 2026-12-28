@@ -37,13 +37,35 @@
   }
   setMarquee();
 
-  // ---------- chips + tiles ----------
-  function renderChips() {
-    var all = ['All'].concat(CATS);
-    document.getElementById('chips').innerHTML = all.map(function (c) {
-      return '<button class="chip' + (c === activeCat ? ' on' : '') + '" data-chip="' + esc(c) + '">' + esc(c) + '</button>';
+  // ---------- drawer menu ----------
+  var drawer = document.getElementById('drawer');
+  var backdrop = document.getElementById('drawer-backdrop');
+  function openDrawer() {
+    drawer.classList.add('open');
+    backdrop.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeDrawer() {
+    drawer.classList.remove('open');
+    backdrop.classList.add('hidden');
+    if (document.getElementById('modal').classList.contains('hidden')) document.body.style.overflow = '';
+  }
+  document.getElementById('menu-btn').addEventListener('click', openDrawer);
+  document.getElementById('drawer-x').addEventListener('click', closeDrawer);
+  backdrop.addEventListener('click', closeDrawer);
+  drawer.addEventListener('click', function (e) { if (e.target.closest('a')) closeDrawer(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeDrawer(); closeLightbox(); } });
+  function renderDrawerCats() {
+    document.getElementById('drawer-cats').innerHTML = CATS.map(function (c) {
+      return '<a href="#shop" data-drawer-cat="' + esc(c) + '">' + esc(c) + '</a>';
     }).join('');
   }
+  document.getElementById('drawer-cats').addEventListener('click', function (e) {
+    var a = e.target.closest('[data-drawer-cat]'); if (a) setCat(a.getAttribute('data-drawer-cat'));
+  });
+  document.getElementById('drawer-shopall').addEventListener('click', function () { setCat('All'); });
+
+  // ---------- tiles ----------
   function renderTiles() {
     document.getElementById('tiles').innerHTML = CATS.map(function (c) {
       var img = TILE_IMG[c];
@@ -55,13 +77,9 @@
   }
   function setCat(c) {
     activeCat = c;
-    renderChips();
     renderTiles();
     renderGrid();
   }
-  document.getElementById('chips').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-chip]'); if (b) setCat(b.getAttribute('data-chip'));
-  });
   document.getElementById('tiles').addEventListener('click', function (e) {
     var t = e.target.closest('[data-cat]'); if (!t) return;
     setCat(t.getAttribute('data-cat'));
@@ -75,9 +93,6 @@
     setTimeout(function () { document.getElementById('search').focus({ preventScroll: true }); }, 450);
   }
   document.getElementById('top-search').addEventListener('click', goSearch);
-  document.getElementById('foot-search').addEventListener('click', function (e) {
-    e.preventDefault(); goSearch();
-  });
 
   // ---------- cards, grid, rails ----------
   function card(item) {
@@ -108,18 +123,37 @@
     return String(b.created_at || '').localeCompare(String(a.created_at || ''));
   }
   function renderRails() {
+    // Sections render only when they hold real pieces - no placeholder text.
     var flagged = ITEMS.filter(function (i) { return i.is_new; }).sort(byNewest);
-    var newList = flagged.length ? flagged : ITEMS.slice().sort(byNewest).slice(0, 8);
-    document.getElementById('rail-new').innerHTML = newList.map(card).join('');
-    document.getElementById('new-note').classList.toggle('hidden', newList.length > 0);
+    document.getElementById('new').classList.toggle('hidden', flagged.length === 0);
+    document.getElementById('rail-new').innerHTML = flagged.map(card).join('');
     var acc = ITEMS.filter(function (i) { return i.category === 'Accessories'; }).sort(byNewest);
+    document.getElementById('accessories').classList.toggle('hidden', acc.length === 0);
     document.getElementById('rail-acc').innerHTML = acc.map(card).join('');
-    document.getElementById('acc-note').classList.toggle('hidden', acc.length > 0);
   }
 
-  // ---------- modal ----------
+  // ---------- modal + zoom lightbox ----------
+  var curMedia = [];
+  var curIdx = 0;
+  function angleLabel(i) { return i === 0 ? 'Front' : (i === 1 ? 'Back' : 'View ' + (i + 1)); }
+  function syncModalUI() {
+    var ds = document.getElementById('mdots');
+    if (ds) for (var i = 0; i < ds.children.length; i++) ds.children[i].className = 'mdot' + (i === curIdx ? ' on' : '');
+    var th = document.getElementById('mthumbs');
+    if (th) for (var j = 0; j < th.children.length; j++) th.children[j].classList.toggle('on', j === curIdx);
+    var z = document.getElementById('mzoom');
+    if (z) z.style.display = (curMedia[curIdx] && curMedia[curIdx].t === 'img') ? 'flex' : 'none';
+  }
+  function goSlide(idx) {
+    var track = document.getElementById('mtrack'); if (!track) return;
+    curIdx = Math.max(0, Math.min(curMedia.length - 1, idx));
+    track.scrollTo({ left: curIdx * track.clientWidth, behavior: 'smooth' });
+    syncModalUI();
+  }
   function openModal(item) {
-    var media = mediaOf(item);
+    curMedia = mediaOf(item);
+    curIdx = 0;
+    var media = curMedia;
     var slides = media.map(function (m) {
       return m.t === 'vid'
         ? '<div class="mslide"><video src="' + esc(m.u) + '" controls playsinline preload="metadata"></video></div>'
@@ -128,20 +162,44 @@
     if (!slides) slides = '<div class="mslide"><div class="no-photo"><img src="logo.png" alt=""></div></div>';
     var dots = '';
     for (var d = 0; d < media.length; d++) dots += '<span class="mdot' + (d === 0 ? ' on' : '') + '"></span>';
+    var multi = media.length > 1;
+    var thumbs = '';
+    if (multi) {
+      thumbs = '<div class="mthumbs" id="mthumbs">' + media.map(function (m, i) {
+        var pic = m.t === 'vid'
+          ? '<span class="mthumb-vid">&#9654;</span>'
+          : '<img src="' + esc(m.u) + '" alt="">';
+        return '<button class="mthumb' + (i === 0 ? ' on' : '') + '" data-thumb="' + i + '">' + pic +
+          '<span class="mthumb-label">' + angleLabel(i) + '</span></button>';
+      }).join('') + '</div>';
+    }
     document.getElementById('modal-media').innerHTML =
       '<div class="mtrack" id="mtrack">' + slides + '</div>' +
-      (media.length > 1 ? '<div class="mdots" id="mdots">' + dots + '</div>' : '');
-    if (media.length > 1) {
-      var track = document.getElementById('mtrack');
-      track.addEventListener('scroll', function () {
-        var idx = Math.round(track.scrollLeft / track.clientWidth);
-        var ds = document.getElementById('mdots').children;
-        for (var i = 0; i < ds.length; i++) ds[i].className = 'mdot' + (i === idx ? ' on' : '');
-        track.querySelectorAll('video').forEach(function (v) {
-          if (Math.abs(v.parentElement.offsetLeft - track.scrollLeft) > track.clientWidth / 2) v.pause();
-        });
-      }, { passive: true });
+      (multi ? '<button class="mnav prev" id="mprev" aria-label="Previous angle">&#8249;</button>' +
+               '<button class="mnav next" id="mnext" aria-label="Next angle">&#8250;</button>' : '') +
+      '<button class="mzoom" id="mzoom" aria-label="Zoom photo">&#8853;</button>' +
+      (multi ? '<div class="mdots" id="mdots">' + dots + '</div>' : '') +
+      thumbs;
+    var track = document.getElementById('mtrack');
+    track.addEventListener('scroll', function () {
+      curIdx = Math.max(0, Math.min(curMedia.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
+      syncModalUI();
+      track.querySelectorAll('video').forEach(function (v) {
+        if (Math.abs(v.parentElement.offsetLeft - track.scrollLeft) > track.clientWidth / 2) v.pause();
+      });
+    }, { passive: true });
+    if (multi) {
+      document.getElementById('mprev').addEventListener('click', function () { goSlide(curIdx - 1); });
+      document.getElementById('mnext').addEventListener('click', function () { goSlide(curIdx + 1); });
+      document.getElementById('mthumbs').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-thumb]'); if (b) goSlide(parseInt(b.getAttribute('data-thumb'), 10));
+      });
     }
+    document.getElementById('mzoom').addEventListener('click', function () {
+      var m = curMedia[curIdx];
+      if (m && m.t === 'img') openLightbox(m.u);
+    });
+    syncModalUI();
     document.getElementById('modal-tags').innerHTML =
       (item.sold_out ? '<span class="tag sold">Sold out</span>' : '') +
       (item.is_new && !item.sold_out ? '<span class="tag">New</span>' : '');
@@ -156,6 +214,7 @@
   }
   function closeModal() {
     document.querySelectorAll('#modal-media video').forEach(function (v) { v.pause(); });
+    closeLightbox();
     document.getElementById('modal').classList.add('hidden');
     document.body.style.overflow = '';
   }
@@ -169,6 +228,76 @@
   document.getElementById('modal-x').addEventListener('click', closeModal);
   document.getElementById('modal').addEventListener('click', function (e) {
     if (e.target === this) closeModal();
+  });
+
+  // ---------- lightbox zoom (pinch / double-tap / drag) ----------
+  var lb = document.getElementById('lightbox');
+  var lbImg = document.getElementById('lb-img');
+  var lbScale = 1, lbX = 0, lbY = 0;
+  function lbApply() {
+    lbImg.style.transform = 'translate(' + lbX + 'px,' + lbY + 'px) scale(' + lbScale + ')';
+  }
+  function lbReset() { lbScale = 1; lbX = 0; lbY = 0; lbApply(); }
+  function openLightbox(src) {
+    lbImg.src = src;
+    lbReset();
+    lb.classList.remove('hidden');
+  }
+  function closeLightbox() {
+    if (lb.classList.contains('hidden')) return;
+    lb.classList.add('hidden');
+    lbReset();
+  }
+  document.getElementById('lb-x').addEventListener('click', closeLightbox);
+  lb.addEventListener('click', function (e) { if (e.target === lb || e.target.id === 'lb-stage') closeLightbox(); });
+
+  var pinchD = 0, dragId = null, dragSX = 0, dragSY = 0, baseX = 0, baseY = 0, lastTap = 0;
+  function touchDist(t) {
+    var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  lbImg.addEventListener('touchstart', function (e) {
+    if (e.touches.length === 2) { pinchD = touchDist(e.touches); dragId = null; }
+    else if (e.touches.length === 1) {
+      var now = Date.now();
+      if (now - lastTap < 300) { // double-tap toggles zoom
+        if (lbScale > 1) lbReset(); else { lbScale = 2.2; lbApply(); }
+        lastTap = 0;
+        e.preventDefault();
+        return;
+      }
+      lastTap = now;
+      dragId = e.touches[0].identifier; dragSX = e.touches[0].clientX; dragSY = e.touches[0].clientY;
+      baseX = lbX; baseY = lbY;
+    }
+  }, { passive: false });
+  lbImg.addEventListener('touchmove', function (e) {
+    if (e.touches.length === 2 && pinchD > 0) {
+      var d = touchDist(e.touches);
+      lbScale = Math.max(1, Math.min(4, lbScale * (d / pinchD)));
+      pinchD = d;
+      if (lbScale === 1) { lbX = 0; lbY = 0; }
+      lbApply();
+      e.preventDefault();
+    } else if (e.touches.length === 1 && dragId !== null && lbScale > 1) {
+      lbX = baseX + (e.touches[0].clientX - dragSX);
+      lbY = baseY + (e.touches[0].clientY - dragSY);
+      lbApply();
+      e.preventDefault();
+    }
+  }, { passive: false });
+  lbImg.addEventListener('touchend', function (e) {
+    if (e.touches.length < 2) pinchD = 0;
+    if (e.touches.length === 0) dragId = null;
+  });
+  lbImg.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    lbScale = Math.max(1, Math.min(4, lbScale + (e.deltaY < 0 ? 0.25 : -0.25)));
+    if (lbScale === 1) { lbX = 0; lbY = 0; }
+    lbApply();
+  }, { passive: false });
+  lbImg.addEventListener('dblclick', function () {
+    if (lbScale > 1) lbReset(); else { lbScale = 2.2; lbApply(); }
   });
 
   // ---------- drop list ----------
@@ -189,7 +318,7 @@
   });
 
   // ---------- load ----------
-  renderChips();
+  renderDrawerCats();
   renderTiles();
   renderGrid();
   renderRails();
@@ -207,7 +336,7 @@
   db.from('apparel_categories').select('*').order('sort').then(function (r) {
     if (r.data && r.data.length) {
       CATS = r.data.map(function (c) { return c.name; });
-      renderChips(); renderTiles();
+      renderDrawerCats(); renderTiles();
     }
   });
   db.from('apparel_items').select('*').order('sort').order('created_at').then(function (r) {
