@@ -48,8 +48,24 @@
   function closeDrawer() {
     drawer.classList.remove('open');
     backdrop.classList.add('hidden');
+    collapseShopMenu();
     if (document.getElementById('modal').classList.contains('hidden')) document.body.style.overflow = '';
   }
+  function collapseShopMenu() {
+    var wrap = document.getElementById('drawer-cats-wrap');
+    var toggle = document.getElementById('drawer-shop-toggle');
+    if (!wrap || !toggle) return;
+    wrap.classList.add('hidden');
+    toggle.setAttribute('aria-expanded', 'false');
+    document.getElementById('drawer-chevron').textContent = '+';
+  }
+  document.getElementById('drawer-shop-toggle').addEventListener('click', function () {
+    var wrap = document.getElementById('drawer-cats-wrap');
+    var opening = wrap.classList.contains('hidden');
+    wrap.classList.toggle('hidden', !opening);
+    this.setAttribute('aria-expanded', opening ? 'true' : 'false');
+    document.getElementById('drawer-chevron').textContent = opening ? '\u2212' : '+';
+  });
   document.getElementById('menu-btn').addEventListener('click', openDrawer);
   document.getElementById('drawer-x').addEventListener('click', closeDrawer);
   backdrop.addEventListener('click', closeDrawer);
@@ -300,20 +316,101 @@
     if (lbScale > 1) lbReset(); else { lbScale = 2.2; lbApply(); }
   });
 
-  // ---------- drop list ----------
-  document.getElementById('drop-submit').addEventListener('click', function () {
-    var st = document.getElementById('drop-status');
-    if (!db) { st.textContent = 'Store is not connected yet.'; return; }
-    var name = document.getElementById('drop-name').value.trim();
-    var phone = document.getElementById('drop-phone').value.trim();
-    if (!phone) { st.textContent = 'Add your phone number first.'; return; }
-    db.from('apparel_droplist').insert({ name: name, phone: phone }).then(function (r) {
-      if (r.error) st.textContent = 'Could not join: ' + r.error.message;
-      else {
-        st.textContent = 'You are on the list. Drops hit your phone first.';
-        document.getElementById('drop-name').value = '';
-        document.getElementById('drop-phone').value = '';
+  // ---------- drop calendar ----------
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'];
+  var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var DROPS = {}; // 'YYYY-MM-DD' -> label, from settings drops_text
+  var calView = new Date(); calView.setDate(1);
+  var calSel = '';
+  function parseDrops(text) {
+    DROPS = {};
+    String(text || '').split('\n').forEach(function (line) {
+      var i = line.indexOf('|');
+      if (i === -1) return;
+      var d = line.slice(0, i).trim();
+      var label = line.slice(i + 1).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && label) DROPS[d] = label;
+    });
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function renderCalendar() {
+    var y = calView.getFullYear(), m = calView.getMonth();
+    document.getElementById('cal-month').textContent = MONTHS[m] + ' ' + y;
+    var offset = (new Date(y, m, 1).getDay() + 6) % 7; // weeks start on Monday
+    var days = new Date(y, m + 1, 0).getDate();
+    var cells = '';
+    for (var b = 0; b < offset; b++) cells += '<div class="cal-cell blank"></div>';
+    for (var d = 1; d <= days; d++) {
+      var key = y + '-' + pad2(m + 1) + '-' + pad2(d);
+      if (DROPS.hasOwnProperty(key)) {
+        cells += '<button class="cal-cell has-drop' + (key === calSel ? ' sel' : '') +
+          '" data-day="' + key + '">' + d + '<span class="cal-dot"></span></button>';
+      } else {
+        cells += '<div class="cal-cell">' + d + '</div>';
       }
+    }
+    document.getElementById('cal-grid').innerHTML = cells;
+  }
+  document.getElementById('cal-grid').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-day]'); if (!b) return;
+    var key = b.getAttribute('data-day');
+    calSel = key;
+    renderCalendar();
+    var p = key.split('-');
+    var label = MONTHS_SHORT[parseInt(p[1], 10) - 1] + ' ' + parseInt(p[2], 10) + ' \u2014 ' + DROPS[key];
+    document.getElementById('cal-label').textContent = label;
+  });
+  document.getElementById('cal-prev').addEventListener('click', function () {
+    calView.setMonth(calView.getMonth() - 1); renderCalendar();
+  });
+  document.getElementById('cal-next').addEventListener('click', function () {
+    calView.setMonth(calView.getMonth() + 1); renderCalendar();
+  });
+
+  // ---------- contact form ----------
+  function looksLikeEmail(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s); }
+  document.getElementById('ct-submit').addEventListener('click', function () {
+    var st = document.getElementById('ct-status');
+    var name = document.getElementById('ct-name').value.trim();
+    var contact = document.getElementById('ct-contact').value.trim();
+    var message = document.getElementById('ct-message').value.trim();
+    if (!name || !looksLikeEmail(contact) || !message) {
+      st.textContent = 'Fill in your name, a valid email, and a comment first.';
+      return;
+    }
+    if (!db) { st.textContent = 'Store is not connected yet.'; return; }
+    var btn = this;
+    btn.disabled = true;
+    st.textContent = 'Sending...';
+    db.from('apparel_messages').insert({ name: name, contact: contact, message: message }).then(function (r) {
+      btn.disabled = false;
+      if (r.error) { st.textContent = 'Could not send: ' + r.error.message; return; }
+      document.getElementById('contact-area').innerHTML =
+        '<p class="ct-success">Message received. We reply by email - watch your inbox.</p>';
+    });
+  });
+
+  // ---------- stay updated (email list) ----------
+  document.getElementById('su-submit').addEventListener('click', function () {
+    var st = document.getElementById('su-status');
+    var email = document.getElementById('su-email').value.trim();
+    if (!looksLikeEmail(email)) {
+      st.textContent = 'Enter a valid email to join the list.';
+      return;
+    }
+    if (!db) { st.textContent = 'Store is not connected yet.'; return; }
+    var btn = this;
+    btn.disabled = true;
+    db.from('apparel_emails').insert({ email: email }).then(function (r) {
+      btn.disabled = false;
+      if (r.error && r.error.code !== '23505') { // 23505 = already on the list
+        st.textContent = 'Could not join: ' + r.error.message;
+        return;
+      }
+      document.getElementById('su-area').innerHTML =
+        '<p class="su-success">You are on the list.</p>';
     });
   });
 
@@ -322,11 +419,14 @@
   renderTiles();
   renderGrid();
   renderRails();
+  renderCalendar();
   if (!db) return; // config not pasted yet - page still renders, empty state shows
   db.from('apparel_settings').select('*').eq('id', 1).single().then(function (r) {
     if (r.data) {
       if (r.data.announcement) setMarquee(r.data.announcement);
       if (r.data.about_text) document.getElementById('about-text').textContent = r.data.about_text;
+      parseDrops(r.data.drops_text);
+      renderCalendar();
       if (r.data.instagram) {
         var ig = 'https://ig.me/m/' + String(r.data.instagram).replace(/^@/, '');
         document.querySelectorAll('.ig-link').forEach(function (a) { a.setAttribute('href', ig); });

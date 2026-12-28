@@ -37,7 +37,7 @@
     if (r.data.session) { showAdmin(true); loadAll(); }
   });
 
-  function loadAll() { loadCats(); loadItems(); loadDroplist(); loadSettings(); }
+  function loadAll() { loadCats(); loadItems(); loadMessages(); loadEmails(); loadSettings(); }
 
   function loadCats() {
     return db.from('apparel_categories').select('*').order('sort').then(function (r) {
@@ -171,14 +171,26 @@
     }
   });
 
-  // ---------- drop list (read only) ----------
-  function loadDroplist() {
-    db.from('apparel_droplist').select('*').order('created_at', { ascending: false }).then(function (r) {
+  // ---------- contact messages (read only) ----------
+  function loadMessages() {
+    db.from('apparel_messages').select('*').order('created_at', { ascending: false }).then(function (r) {
       var rows = r.data || [];
-      document.getElementById('droplist-list').innerHTML = rows.map(function (p) {
-        return '<div class="admin-item"><span><strong>' + esc(p.name || '-') + '</strong> - ' + esc(p.phone) +
+      document.getElementById('messages-list').innerHTML = rows.map(function (p) {
+        return '<div class="admin-item"><span><strong>' + esc(p.name) + '</strong> - ' + esc(p.contact) +
+          '<br>' + esc(p.message) +
           '<br><span class="note">' + new Date(p.created_at).toLocaleString() + '</span></span></div>';
-      }).join('') || '<p class="note">Nobody on the list yet. Entries appear here when someone joins from the GET DROPS FIRST block on the site.</p>';
+      }).join('') || '<p class="note">No messages yet. Messages sent from the GET IN CONTACT form on the site appear here.</p>';
+    });
+  }
+
+  // ---------- email list (read only) ----------
+  function loadEmails() {
+    db.from('apparel_emails').select('*').order('created_at', { ascending: false }).then(function (r) {
+      var rows = r.data || [];
+      document.getElementById('emails-list').innerHTML = rows.map(function (p) {
+        return '<div class="admin-item"><span><strong>' + esc(p.email) + '</strong>' +
+          '<br><span class="note">' + new Date(p.created_at).toLocaleString() + '</span></span></div>';
+      }).join('') || '<p class="note">No emails yet. People who join from the STAY UPDATED block on the site appear here.</p>';
     });
   }
 
@@ -189,13 +201,15 @@
       document.getElementById('set-announcement').value = r.data.announcement || '';
       document.getElementById('set-about').value = r.data.about_text || '';
       document.getElementById('set-instagram').value = r.data.instagram || '';
+      document.getElementById('set-drops').value = r.data.drops_text || '';
     });
   }
   document.getElementById('settings-save').addEventListener('click', function () {
     db.from('apparel_settings').update({
       announcement: document.getElementById('set-announcement').value.trim(),
       about_text: document.getElementById('set-about').value.trim(),
-      instagram: document.getElementById('set-instagram').value.trim().replace(/^@/, '')
+      instagram: document.getElementById('set-instagram').value.trim().replace(/^@/, ''),
+      drops_text: document.getElementById('set-drops').value.trim()
     }).eq('id', 1).then(function (r) {
       say(r.error ? 'Save failed: ' + r.error.message : 'Site details saved.');
     });

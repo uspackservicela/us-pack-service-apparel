@@ -46,14 +46,19 @@
     <button class="drawer-x" id="drawer-x" aria-label="Close menu">&times;</button>
   </div>
   <nav class="drawer-nav">
-    <a href="#shop" id="drawer-shopall">Shop All</a>
-    <div class="drawer-cats" id="drawer-cats"></div>
+    <button class="drawer-toggle" id="drawer-shop-toggle" aria-expanded="false" aria-controls="drawer-cats-wrap">
+      <span>Shop All</span><span class="drawer-chevron" id="drawer-chevron">+</span>
+    </button>
+    <div class="drawer-cats-wrap hidden" id="drawer-cats-wrap">
+      <a href="#shop" id="drawer-shopall">View All Pieces</a>
+      <div class="drawer-cats" id="drawer-cats"></div>
+    </div>
     <a href="#new">New Drops</a>
-    <a href="#accessories">Accessories</a>
     <a href="#lookbook">Lookbook</a>
     <a href="#about">About</a>
     <a href="#faq">FAQ</a>
-    <a class="ig-link" href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener">Contact - DM on Instagram</a>
+    <a href="#calendar">Drop Calendar</a>
+    <a href="#contact">Contact</a>
     <a href="https://us-pack-service.uspackservicela.workers.dev" target="_blank" rel="noopener">USPS Members</a>
   </nav>
   <p class="drawer-sign">USPS by Sossa</p>
@@ -115,19 +120,23 @@
     <figure><img src="img-fleece-shorts.webp" alt="Fleece shorts front and back"><figcaption>Fleece Shorts</figcaption></figure>
     <figure><img src="img-monogram-shorts.webp" alt="Monogram shorts"><figcaption>Monogram Shorts</figcaption></figure>
   </div>
-  <p class="look-note">Small hit up front, the statement on the back, details down the sleeve.
+  <p class="look-note">Front, back, and the details in between - every piece designed its own way.
     Built like a premium wardrobe, signed USPS by Sossa.</p>
 </section>
 
-<section class="droplist-block">
-  <h3 class="sec-title light">- GET DROPS FIRST -</h3>
-  <p class="drop-sub">Join the list. New pieces hit your phone before they hit the site.</p>
-  <div class="drop-form">
-    <input id="drop-name" type="text" placeholder="Your name" autocomplete="name">
-    <input id="drop-phone" type="tel" placeholder="Phone number" autocomplete="tel" inputmode="tel">
-    <button class="btn btn-orange" id="drop-submit">Join the list</button>
+<section id="calendar" class="section">
+  <h3 class="sec-title">- DROP CALENDAR -</h3>
+  <div class="cal-box">
+    <div class="cal-head">
+      <button class="cal-arrow" id="cal-prev" aria-label="Previous month">&#8249;</button>
+      <div class="cal-month" id="cal-month"></div>
+      <button class="cal-arrow" id="cal-next" aria-label="Next month">&#8250;</button>
+    </div>
+    <div class="cal-week"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <p class="cal-label" id="cal-label"></p>
   </div>
-  <p class="drop-status" id="drop-status"></p>
+  <p class="cal-note">Drop days get the orange dot. No list to join, nothing to keep up with - the calendar is the schedule.</p>
 </section>
 
 <section id="about" class="section about">
@@ -142,7 +151,32 @@
     <details><summary>How do I order?</summary><p>Tap any piece, then hit DM to Order - or message us direct on Instagram at @uspackservicela. We confirm your size and that the piece is still available, then send payment and shipping details. Nothing is held without payment.</p></details>
     <details><summary>How does shipping work?</summary><p>We ship anywhere in the US. Shipping is calculated at order time based on your address and the pieces you grab, and it is confirmed with you before you pay anything.</p></details>
     <details><summary>What is the returns policy?</summary><p>Limited drops are final sale - no returns or exchanges once a piece ships. The exception: if your piece arrives damaged, message us on Instagram with a photo and we will make it right.</p></details>
-    <details><summary>When do drops happen?</summary><p>Drops are limited releases, announced on Instagram first. Follow @uspackservicela and join the drop list above so you hear about them before they are gone. When a run sells out, it does not come back.</p></details>
+    <details><summary>When do drops happen?</summary><p>Drop days are pinned on the drop calendar above - the orange dots. Drops are limited releases announced on Instagram too. When a run sells out, it does not come back.</p></details>
+  </div>
+</section>
+
+<section id="contact" class="section">
+  <h3 class="sec-title">- GET IN CONTACT -</h3>
+  <div id="contact-area">
+    <div class="contact-form">
+      <input id="ct-name" type="text" placeholder="Name *" autocomplete="name">
+      <input id="ct-contact" type="email" placeholder="Email *" autocomplete="email">
+      <textarea id="ct-message" placeholder="Comment"></textarea>
+      <button class="btn btn-dark" id="ct-submit">Submit</button>
+      <p class="ct-status" id="ct-status"></p>
+    </div>
+  </div>
+</section>
+
+<section id="stay-updated" class="section">
+  <h3 class="sec-title">- STAY UPDATED -</h3>
+  <p class="su-line">Drops and shop news, straight to your inbox - only when there is something worth sending.</p>
+  <div id="su-area">
+    <div class="su-row">
+      <input id="su-email" type="email" placeholder="Email" autocomplete="email" aria-label="Email address">
+      <button class="su-btn" id="su-submit" aria-label="Join the email list">&#8594;</button>
+    </div>
+    <p class="su-status" id="su-status"></p>
   </div>
 </section>
 
