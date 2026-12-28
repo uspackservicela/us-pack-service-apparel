@@ -6,6 +6,6 @@
 //  "Project URL" and the "anon public" / publishable key.
 // ============================================================
 window.USPS_CONFIG = {
-  SUPABASE_URL: "PASTE_YOUR_SUPABASE_URL_HERE",
-  SUPABASE_ANON_KEY: "PASTE_YOUR_SUPABASE_ANON_KEY_HERE"
+  SUPABASE_URL: "https://gjsojwjfwyvtxrcgyzmk.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_mmyXGzmWBw_yldDga1ayBw_y8ju7mLF"
 };
