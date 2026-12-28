@@ -27,6 +27,15 @@
     { img: 'img-acc-keychain-set.webp', name: 'Keychain Set' },
     { img: 'img-acc-sticker-pack.webp', name: 'Sticker Pack' }
   ];
+  // Second wave of accessory mockups. Each one joins the rail only
+  // once its photo file is actually on the server (probed below),
+  // always in this order, after the six above.
+  var ACC_MOCKUPS_EXTRA = [
+    { img: 'img-acc-phonecase.webp', name: 'Phone Case' },
+    { img: 'img-acc-plush.webp', name: 'Plush Panda Charm' },
+    { img: 'img-acc-tote.webp', name: 'Tote Bag' },
+    { img: 'img-acc-freshener.webp', name: 'Badge Air Freshener' }
+  ];
   var ITEMS = [];
   var activeCat = 'All';
   var onlyNew = false;
@@ -354,6 +363,16 @@
     var acc = ITEMS.filter(function (i) { return i.category === 'Accessories'; }).sort(byNewest);
     document.getElementById('rail-acc').innerHTML = acc.length ? acc.map(card).join('') : ACC_MOCKUPS.map(viewCard).join('');
   }
+  // Probe the second-wave accessory photos: when a file loads, its
+  // card takes its place in the rail (order preserved by splice slot).
+  ACC_MOCKUPS_EXTRA.forEach(function (m, idx) {
+    var probe = new Image();
+    probe.onload = function () {
+      ACC_MOCKUPS.splice(6 + idx, 0, m);
+      renderRails();
+    };
+    probe.src = m.img;
+  });
 
   // ---------- modal + zoom lightbox ----------
   var curMedia = [];
@@ -721,6 +740,26 @@
   }
   window.addEventListener('hashchange', applyRoute);
 
+  // ---------- lookbook (owner-managed in the admin) ----------
+  // lookbook_text lines: photo link | Caption. When the setting has
+  // entries, they replace the built-in figures; when it is empty the
+  // figures in the page stay as they are. Tap-to-zoom is the same
+  // [data-look] handler the built-in figures use.
+  function renderLookbook(text) {
+    var rows = [];
+    String(text || '').split('\n').forEach(function (line) {
+      var i = line.indexOf('|');
+      var u = (i === -1 ? line : line.slice(0, i)).trim();
+      var c = i === -1 ? '' : line.slice(i + 1).trim();
+      if (u) rows.push({ u: u, c: c });
+    });
+    if (!rows.length) return;
+    document.getElementById('look-row').innerHTML = rows.map(function (r) {
+      return '<figure data-look="' + esc(r.u) + '"><img src="' + esc(r.u) + '" alt="' + esc(r.c) + '" loading="lazy">' +
+        (r.c ? '<figcaption>' + esc(r.c) + '</figcaption>' : '') + '</figure>';
+    }).join('');
+  }
+
   // ---------- load ----------
   renderDrawerCats();
   renderTiles();
@@ -735,6 +774,7 @@
     if (r.data) {
       if (r.data.announcement) setMarquee(r.data.announcement);
       if (r.data.about_text) document.getElementById('about-text').textContent = r.data.about_text;
+      renderLookbook(r.data.lookbook_text);
       parseDrops(r.data.drops_text);
       renderCalendar();
       if (r.data.instagram) {

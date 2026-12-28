@@ -29,6 +29,13 @@
   </div>
 
   <div id="admin-panel" class="hidden">
+    <div class="dash" id="dash">
+      <div class="dash-cell"><span class="dash-num" id="dash-items">-</span><span class="dash-label">Items</span></div>
+      <div class="dash-cell"><span class="dash-num" id="dash-cats">-</span><span class="dash-label">Categories</span></div>
+      <div class="dash-cell"><span class="dash-num" id="dash-messages">-</span><span class="dash-label">Messages</span></div>
+      <div class="dash-cell"><span class="dash-num" id="dash-emails">-</span><span class="dash-label">Email list</span></div>
+      <a class="dash-view" href="index.html" target="_blank" rel="noopener">View site</a>
+    </div>
     <p id="status"></p>
     <button class="btn btn-line btn-small" id="logout-btn">Log out</button>
 
@@ -73,9 +80,28 @@
       <textarea id="set-about"></textarea>
       <label>Instagram handle (no @)</label>
       <input id="set-instagram" type="text">
-      <label>Drop days - one per line: YYYY-MM-DD | Label</label>
-      <textarea id="set-drops" placeholder="2027-01-09 | Drop 002: Fleece"></textarea>
       <button class="btn btn-dark" id="settings-save" style="margin-top:14px">Save site details</button>
+    </div>
+
+    <h2>Lookbook</h2>
+    <div class="panel">
+      <p class="note" style="margin-top:0">The photos in the LOOKBOOK section on the home page. One row per photo: paste a photo link and a caption, or upload a photo and it adds itself as a new row.</p>
+      <div id="look-rows"></div>
+      <button class="btn btn-line btn-small" id="look-add" style="margin-top:10px">Add a photo row</button>
+      <label>Upload a photo</label>
+      <input id="look-upload" type="file" accept="image/*">
+      <button class="btn btn-line btn-small" id="look-upload-btn" style="margin-top:10px">Upload + add photo</button>
+      <br>
+      <button class="btn btn-dark" id="look-save" style="margin-top:14px">Save lookbook</button>
+    </div>
+
+    <h2>Drop calendar</h2>
+    <div class="panel">
+      <p class="note" style="margin-top:0">Drop days get the orange dot on the calendar on the site. One row per drop day: pick the date, name the drop.</p>
+      <div id="drop-rows"></div>
+      <button class="btn btn-line btn-small" id="drop-add" style="margin-top:10px">Add a drop day</button>
+      <br>
+      <button class="btn btn-dark" id="drops-save" style="margin-top:14px">Save calendar</button>
     </div>
   </div>
 </div>

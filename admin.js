@@ -3,6 +3,10 @@
   var cfg = window.USPS_CONFIG || {};
   var status = document.getElementById('status');
   function say(msg) { status.textContent = msg; }
+  function setDash(id, n) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = (n == null ? '-' : String(n));
+  }
 
   if (!cfg.SUPABASE_URL || cfg.SUPABASE_URL.indexOf('PASTE') === 0) {
     document.getElementById('login-status').textContent =
@@ -42,6 +46,7 @@
   function loadCats() {
     return db.from('apparel_categories').select('*').order('sort').then(function (r) {
       if (r.data && r.data.length) CATS = r.data.map(function (c) { return c.name; });
+      setDash('dash-cats', CATS.length);
       document.getElementById('item-category').innerHTML = CATS.map(function (c) {
         return '<option value="' + esc(c) + '">' + esc(c) + '</option>';
       }).join('');
@@ -133,6 +138,7 @@
     db.from('apparel_items').select('*').order('sort').order('created_at').then(function (r) {
       var items = r.data || [];
       window._items = items;
+      setDash('dash-items', items.length);
       document.getElementById('items-list').innerHTML = items.map(function (i) {
         return '<div class="admin-item"><span><strong>' + esc(i.name) + '</strong> ' + esc(i.price || '') +
           '<br><span class="note">' + esc(i.category || '') + (i.sold_out ? ' - SOLD OUT' : '') + (i.is_new ? ' - NEW' : '') + '</span></span>' +
@@ -175,6 +181,7 @@
   function loadMessages() {
     db.from('apparel_messages').select('*').order('created_at', { ascending: false }).then(function (r) {
       var rows = r.data || [];
+      setDash('dash-messages', rows.length);
       document.getElementById('messages-list').innerHTML = rows.map(function (p) {
         return '<div class="admin-item"><span><strong>' + esc(p.name) + '</strong> - ' + esc(p.contact) +
           '<br>' + esc(p.message) +
@@ -187,12 +194,135 @@
   function loadEmails() {
     db.from('apparel_emails').select('*').order('created_at', { ascending: false }).then(function (r) {
       var rows = r.data || [];
+      setDash('dash-emails', rows.length);
       document.getElementById('emails-list').innerHTML = rows.map(function (p) {
         return '<div class="admin-item"><span><strong>' + esc(p.email) + '</strong>' +
           '<br><span class="note">' + new Date(p.created_at).toLocaleString() + '</span></span></div>';
       }).join('') || '<p class="note">No emails yet. People who join from the STAY UPDATED block on the site appear here.</p>';
     });
   }
+
+  // ---------- lookbook ----------
+  // Stored as lookbook_text on the settings row, one photo per line:
+  // photo link | Caption. The four below are what the site ships with;
+  // they only show in this editor until the first Save lookbook.
+  var LOOK_DEFAULTS = [
+    { u: 'img-parachute-tee.webp', c: 'Parachute Tee' },
+    { u: 'img-sweats-set.webp', c: 'Sweats Set' },
+    { u: 'img-fleece-shorts.webp', c: 'Fleece Shorts' },
+    { u: 'img-monogram-shorts.webp', c: 'Monogram Shorts' }
+  ];
+  var lookRows = [];
+  function parseLookbook(text) {
+    var rows = [];
+    String(text || '').split('\n').forEach(function (line) {
+      var i = line.indexOf('|');
+      var u = (i === -1 ? line : line.slice(0, i)).trim();
+      var c = i === -1 ? '' : line.slice(i + 1).trim();
+      if (u) rows.push({ u: u, c: c });
+    });
+    return rows;
+  }
+  function renderLookRows() {
+    document.getElementById('look-rows').innerHTML = lookRows.map(function (r, i) {
+      return '<div class="edit-row">' +
+        '<img class="edit-thumb" src="' + esc(r.u) + '" alt="">' +
+        '<input type="text" data-look-url="' + i + '" value="' + esc(r.u) + '" placeholder="Photo link (or upload below)">' +
+        '<input type="text" data-look-cap="' + i + '" value="' + esc(r.c) + '" placeholder="Caption">' +
+        '<button type="button" class="btn btn-small btn-danger" data-look-del="' + i + '">Delete</button></div>';
+    }).join('') || '<p class="note">No lookbook photos yet - add a row or upload a photo.</p>';
+  }
+  document.getElementById('look-rows').addEventListener('input', function (e) {
+    var ui = e.target.getAttribute('data-look-url');
+    var ci = e.target.getAttribute('data-look-cap');
+    if (ui !== null) lookRows[parseInt(ui, 10)].u = e.target.value;
+    if (ci !== null) lookRows[parseInt(ci, 10)].c = e.target.value;
+  });
+  document.getElementById('look-rows').addEventListener('click', function (e) {
+    var del = e.target.getAttribute('data-look-del');
+    if (del === null) return;
+    lookRows.splice(parseInt(del, 10), 1);
+    renderLookRows();
+  });
+  document.getElementById('look-add').addEventListener('click', function () {
+    lookRows.push({ u: '', c: '' });
+    renderLookRows();
+  });
+  document.getElementById('look-upload-btn').addEventListener('click', function () {
+    var picked = document.getElementById('look-upload').files;
+    if (!picked || !picked.length) { say('Pick a photo first, then tap Upload + add photo.'); return; }
+    var f = picked[0];
+    var btn = this;
+    btn.disabled = true;
+    say('Uploading photo...');
+    var ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
+    var path = 'lookbook/' + Date.now() + '.' + ext;
+    db.storage.from('apparel-photos').upload(path, f).then(function (r) {
+      btn.disabled = false;
+      if (r.error) { say('Upload failed: ' + r.error.message); return; }
+      var url = db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl;
+      lookRows.push({ u: url, c: '' });
+      renderLookRows();
+      document.getElementById('look-upload').value = '';
+      say('Photo uploaded and added to the lookbook list - give it a caption, then Save lookbook.');
+    });
+  });
+  document.getElementById('look-save').addEventListener('click', function () {
+    var lines = lookRows.filter(function (r) { return r.u.trim(); }).map(function (r) {
+      return r.u.trim() + (r.c.trim() ? ' | ' + r.c.trim() : '');
+    });
+    db.from('apparel_settings').update({ lookbook_text: lines.join('\n') }).eq('id', 1).then(function (r) {
+      say(r.error ? 'Save failed: ' + r.error.message : 'Lookbook saved - the home page shows the new photos.');
+    });
+  });
+
+  // ---------- drop calendar editor ----------
+  // Saved back into drops_text (YYYY-MM-DD | Label per line), the exact
+  // format the public calendar already reads - no site change needed.
+  var dropRows = [];
+  function parseDropRows(text) {
+    var rows = [];
+    String(text || '').split('\n').forEach(function (line) {
+      var i = line.indexOf('|');
+      if (i === -1) return;
+      var d = line.slice(0, i).trim();
+      var label = line.slice(i + 1).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && label) rows.push({ d: d, label: label });
+    });
+    return rows;
+  }
+  function renderDropRows() {
+    document.getElementById('drop-rows').innerHTML = dropRows.map(function (r, i) {
+      return '<div class="edit-row">' +
+        '<input type="date" data-drop-date="' + i + '" value="' + esc(r.d) + '">' +
+        '<input type="text" data-drop-label="' + i + '" value="' + esc(r.label) + '" placeholder="Label - e.g. Drop 002: Fleece">' +
+        '<button type="button" class="btn btn-small btn-danger" data-drop-del="' + i + '">Delete</button></div>';
+    }).join('') || '<p class="note">No drop days yet - add one below.</p>';
+  }
+  document.getElementById('drop-rows').addEventListener('input', function (e) {
+    var di = e.target.getAttribute('data-drop-date');
+    var li = e.target.getAttribute('data-drop-label');
+    if (di !== null) dropRows[parseInt(di, 10)].d = e.target.value;
+    if (li !== null) dropRows[parseInt(li, 10)].label = e.target.value;
+  });
+  document.getElementById('drop-rows').addEventListener('click', function (e) {
+    var del = e.target.getAttribute('data-drop-del');
+    if (del === null) return;
+    dropRows.splice(parseInt(del, 10), 1);
+    renderDropRows();
+  });
+  document.getElementById('drop-add').addEventListener('click', function () {
+    dropRows.push({ d: '', label: '' });
+    renderDropRows();
+  });
+  document.getElementById('drops-save').addEventListener('click', function () {
+    var lines = dropRows.filter(function (r) { return r.d && r.label.trim(); }).map(function (r) {
+      return r.d + ' | ' + r.label.trim();
+    });
+    db.from('apparel_settings').update({ drops_text: lines.join('\n') }).eq('id', 1).then(function (r) {
+      say(r.error ? 'Save failed: ' + r.error.message : 'Calendar saved - drop days show as orange dots on the site.');
+    });
+  });
 
   // ---------- settings ----------
   function loadSettings() {
@@ -201,15 +331,18 @@
       document.getElementById('set-announcement').value = r.data.announcement || '';
       document.getElementById('set-about').value = r.data.about_text || '';
       document.getElementById('set-instagram').value = r.data.instagram || '';
-      document.getElementById('set-drops').value = r.data.drops_text || '';
+      dropRows = parseDropRows(r.data.drops_text);
+      renderDropRows();
+      lookRows = parseLookbook(r.data.lookbook_text);
+      if (!lookRows.length) lookRows = LOOK_DEFAULTS.slice();
+      renderLookRows();
     });
   }
   document.getElementById('settings-save').addEventListener('click', function () {
     db.from('apparel_settings').update({
       announcement: document.getElementById('set-announcement').value.trim(),
       about_text: document.getElementById('set-about').value.trim(),
-      instagram: document.getElementById('set-instagram').value.trim().replace(/^@/, ''),
-      drops_text: document.getElementById('set-drops').value.trim()
+      instagram: document.getElementById('set-instagram').value.trim().replace(/^@/, '')
     }).eq('id', 1).then(function (r) {
       say(r.error ? 'Save failed: ' + r.error.message : 'Site details saved.');
     });
