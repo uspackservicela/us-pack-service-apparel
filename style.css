@@ -1,6 +1,6 @@
 /* US Pack Service - Apparel. Streetwear: black bar, slab type, dense rails. */
 :root{
-  --paper:#FAF8F5; --paper2:#EFEBE6; --ink:#141210; --ink2:#5c554a;
+  --paper:#FFFFFF; --paper2:#F4F4F4; --ink:#141210; --ink2:#5c554a;
   --orange:#e8641e; --orange2:#f49a2a; --line:#141210; --bar:#0d0c0a;
   --slab:'Alfa Slab One', 'Arial Black', Arial, sans-serif;
   --sans:'Archivo', Arial, Helvetica, sans-serif;
@@ -239,8 +239,8 @@ a{color:var(--ink)}
 .cal-week span{text-align:center;font-size:11px;font-weight:800;letter-spacing:.14em;
   text-transform:uppercase;color:var(--ink2);padding:7px 0}
 .cal-cell{position:relative;aspect-ratio:1/1;display:flex;align-items:flex-start;justify-content:center;
-  padding-top:9px;font-size:14px;font-weight:700;border:1px solid #E3DED6;background:#fff;color:var(--ink)}
-.cal-cell.blank{background:var(--paper);border-color:#E3DED6}
+  padding-top:9px;font-size:14px;font-weight:700;border:1px solid #E4E4E4;background:#fff;color:var(--ink)}
+.cal-cell.blank{background:var(--paper);border-color:#E4E4E4}
 button.cal-cell{font-family:var(--sans);cursor:pointer;width:100%}
 button.cal-cell:hover{background:var(--paper2)}
 .cal-cell.sel{background:var(--ink);color:#fff}
@@ -315,17 +315,17 @@ button.cal-cell:hover{background:var(--paper2)}
 .mslide .no-photo{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;background:var(--paper2)}
 .mslide .no-photo img{width:55%;opacity:.85}
 .mdots{display:flex;gap:6px;justify-content:center;padding:8px}
-.mdot{width:9px;height:9px;border-radius:50%;background:#D8D3CB}
+.mdot{width:9px;height:9px;border-radius:50%;background:#D9D9D9}
 .mdot.on{background:var(--orange)}
 #modal-media{position:relative}
 .mnav{position:absolute;top:38%;z-index:3;width:38px;height:38px;border-radius:50%;
-  border:2px solid var(--ink);background:rgba(250,248,245,.92);color:var(--ink);
+  border:2px solid var(--ink);background:rgba(255,255,255,.92);color:var(--ink);
   font-size:24px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .mnav:hover{background:var(--orange);border-color:var(--orange);color:#fff}
 .mnav.prev{left:8px}
 .mnav.next{right:8px}
 .mzoom{position:absolute;top:8px;left:8px;z-index:3;width:38px;height:38px;border-radius:50%;
-  border:2px solid var(--ink);background:rgba(250,248,245,.92);color:var(--ink);
+  border:2px solid var(--ink);background:rgba(255,255,255,.92);color:var(--ink);
   font-size:21px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .mzoom:hover{background:var(--orange);border-color:var(--orange);color:#fff}
 .mthumbs{display:flex;gap:8px;padding:10px 12px 2px;overflow-x:auto}
@@ -346,7 +346,7 @@ button.cal-cell:hover{background:var(--paper2)}
 .lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;touch-action:none;
   transform-origin:center center;user-select:none;-webkit-user-select:none}
 .lb-x{position:absolute;top:14px;right:14px;z-index:2;width:42px;height:42px;border-radius:50%;
-  border:2px solid var(--ink);background:rgba(250,248,245,.9);color:var(--ink);font-size:25px;line-height:1;cursor:pointer}
+  border:2px solid var(--ink);background:rgba(255,255,255,.9);color:var(--ink);font-size:25px;line-height:1;cursor:pointer}
 .lb-hint{position:absolute;bottom:16px;left:0;right:0;text-align:center;color:var(--ink2);
   font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;pointer-events:none}
 .modal-body{padding:16px 18px 20px}

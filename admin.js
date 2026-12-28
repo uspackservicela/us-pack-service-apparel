@@ -1,5 +1,41 @@
 // US Pack Service - Apparel owner admin. All changes go straight to your own project.
 (function () {
+  // Pull-to-refresh for the installed (standalone) app: iOS gives no
+  // swipe-down reload there, so a pull past ~80px at the very top of the
+  // page reloads with a cache-busting query, re-fetching even the HTML.
+  // Pulls that start inside a fixed overlay or a scrollable sub-area are
+  // ignored, so normal use is never hijacked.
+  (function () {
+    var startY = null, pull = 0, ok = false;
+    function inOverlay(el) {
+      while (el && el !== document.body) {
+        var s = window.getComputedStyle(el);
+        if (s.position === 'fixed') return true;
+        if ((s.overflowY === 'auto' || s.overflowY === 'scroll') &&
+            el.scrollHeight > el.clientHeight) return true;
+        el = el.parentElement;
+      }
+      return false;
+    }
+    document.addEventListener('touchstart', function (e) {
+      startY = null; pull = 0; ok = false;
+      if (window.scrollY > 0 || e.touches.length !== 1) return;
+      if (inOverlay(e.target)) return;
+      startY = e.touches[0].clientY; ok = true;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!ok || startY === null) return;
+      if (window.scrollY > 0) { ok = false; return; }
+      pull = e.touches[0].clientY - startY;
+    }, { passive: true });
+    document.addEventListener('touchend', function () {
+      if (ok && pull > 80) {
+        location.replace(location.pathname + '?r=' + Date.now() + location.hash);
+      }
+      startY = null; pull = 0; ok = false;
+    });
+  })();
+
   var cfg = window.USPS_CONFIG || {};
   var status = document.getElementById('status');
   function say(msg) { status.textContent = msg; }
@@ -522,7 +558,7 @@
         '<label>Drop day</label>' +
         '<input type="date" data-drop-date="' + i + '" value="' + esc(r.d) + '">' +
         '<label>What drops that day</label>' +
-        '<input type="text" data-drop-label="' + i + '" value="' + esc(r.label) + '" placeholder="What drops that day — e.g. Green Hoodie + Monogram Shorts">' +
+        '<textarea rows="2" data-drop-label="' + i + '" placeholder="What drops that day — e.g. Green Hoodie + Monogram Shorts">' + esc(r.label) + '</textarea>' +
         '<button type="button" class="btn btn-danger card-btn" data-drop-del="' + i + '">Delete this drop day</button></div>';
     }).join('') || '<p class="note">No drop days yet - add one below.</p>';
   }

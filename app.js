@@ -1,5 +1,41 @@
 // US Pack Service - Apparel storefront. Public, no gates. Reads apparel_items.
 (function () {
+  // Pull-to-refresh for the installed (standalone) app: iOS gives no
+  // swipe-down reload there, so a pull past ~80px at the very top of the
+  // page reloads with a cache-busting query, re-fetching even the HTML.
+  // Pulls that start inside a fixed overlay (lightbox, drawers, modal) or
+  // a scrollable sub-area are ignored, so normal use is never hijacked.
+  (function () {
+    var startY = null, pull = 0, ok = false;
+    function inOverlay(el) {
+      while (el && el !== document.body) {
+        var s = window.getComputedStyle(el);
+        if (s.position === 'fixed') return true;
+        if ((s.overflowY === 'auto' || s.overflowY === 'scroll') &&
+            el.scrollHeight > el.clientHeight) return true;
+        el = el.parentElement;
+      }
+      return false;
+    }
+    document.addEventListener('touchstart', function (e) {
+      startY = null; pull = 0; ok = false;
+      if (window.scrollY > 0 || e.touches.length !== 1) return;
+      if (inOverlay(e.target)) return;
+      startY = e.touches[0].clientY; ok = true;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!ok || startY === null) return;
+      if (window.scrollY > 0) { ok = false; return; }
+      pull = e.touches[0].clientY - startY;
+    }, { passive: true });
+    document.addEventListener('touchend', function () {
+      if (ok && pull > 80) {
+        location.replace(location.pathname + '?r=' + Date.now() + location.hash);
+      }
+      startY = null; pull = 0; ok = false;
+    });
+  })();
+
   var cfg = window.USPS_CONFIG || {};
   var configured = cfg.SUPABASE_URL && cfg.SUPABASE_URL.indexOf('PASTE') !== 0;
   var db = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
