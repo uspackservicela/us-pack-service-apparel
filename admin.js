@@ -67,7 +67,7 @@
   // while it is armed actually deletes. No browser confirm dialogs,
   // so a stray tap mid-scroll can never delete anything.
   var armTimers = {};
-  function armDelete(btn, key) {
+  function armDelete(btn, key, armText) {
     if (!btn) return true;
     if (btn.getAttribute('data-armed') === '1') {
       btn.removeAttribute('data-armed');
@@ -77,7 +77,7 @@
     }
     btn.setAttribute('data-armed', '1');
     if (!btn.getAttribute('data-orig-text')) btn.setAttribute('data-orig-text', btn.textContent);
-    btn.textContent = 'TAP AGAIN TO CONFIRM DELETE';
+    btn.textContent = armText || 'TAP AGAIN TO CONFIRM DELETE';
     btn.classList.add('armed');
     if (armTimers[key]) clearTimeout(armTimers[key]);
     armTimers[key] = setTimeout(function () {
@@ -287,7 +287,6 @@
           '<button class="btn btn-small btn-danger" data-del="' + i.id + '">Delete</button></span></div>';
       }).join('') || '<p class="note">No pieces yet - add your first one above.</p>';
       renderTileRows();
-      renderHouseBlock();
     });
   }
   document.getElementById('items-list').addEventListener('click', function (e) {
@@ -320,111 +319,6 @@
         else { say('Piece deleted.'); loadItems(); }
       });
     }
-  });
-
-  // ---------- house pieces (built into the site) ----------
-  // The garments and accessories below are built into the site
-  // itself. The accessories mirror ACC_MOCKUPS + ACC_MOCKUPS_EXTRA
-  // in app.js, the teaser cards the home page Accessories rail shows
-  // until real Accessories pieces exist. The garments (the Panda
-  // Hoodie, the tees, the shorts, the sets, the slides) never existed
-  // as pieces at all - they only appear as lookbook photos and
-  // collection tile photos, so there was nowhere to price or size
-  // them. None of them were database rows, so they never appeared in
-  // Your pieces and their photos could not be changed here. Bringing
-  // them in inserts each one as a real apparel_items row (photo = its
-  // built-in photo file, as a one-photo media list, sizes filled in
-  // for the garments, price left empty for the owner), after which it
-  // edits and deletes like any other piece. The storefront never
-  // shows a piece twice: the shop grid reads the database only, the
-  // Accessories rail switches to the real pieces the moment any
-  // exist, and the lookbook rows are separate content that stays as
-  // it is. Running the import again is safe - any name already in
-  // Your pieces is skipped.
-  // Categories use the site's own names: the hoodie and the sweats
-  // set live in Fleece (there is no Hoodies or Sets category), the
-  // rest match the category names used by the tiles and the shop.
-  var HOUSE_PIECES = [
-    { img: 'img-hoodie.webp', name: 'Panda Hoodie', cat: 'Fleece', sizes: 'S, M, L, XL, 2X' },
-    { img: 'img-parachute-tee.webp', name: 'Parachute Tee', cat: 'Tees', sizes: 'S, M, L, XL, 2X' },
-    { img: 'img-fleece-shorts.webp', name: 'Fleece Shorts', cat: 'Shorts', sizes: 'S, M, L, XL, 2X' },
-    { img: 'img-sweats-set.webp', name: 'Sweats Set', cat: 'Fleece', sizes: 'S, M, L, XL, 2X' },
-    { img: 'img-mesh-shorts.webp', name: 'Mesh Shorts', cat: 'Shorts', sizes: 'S, M, L, XL, 2X' },
-    { img: 'img-monogram-shorts.webp', name: 'Monogram Shorts', cat: 'Shorts', sizes: 'S, M, L, XL, 2X' },
-    { img: 'img-womens-set.webp', name: "Women's Set", cat: "Women's", sizes: 'S, M, L, XL' },
-    { img: 'img-slides.webp', name: 'Slides', cat: 'Slides', sizes: '7, 8, 9, 10, 11, 12, 13' },
-    { img: 'img-acc-beanie.webp', name: 'Beanie', cat: 'Accessories', sizes: '' },
-    { img: 'img-acc-trucker-cap.webp', name: 'Trucker Cap', cat: 'Accessories', sizes: '' },
-    { img: 'img-acc-socks.webp', name: 'Crew Socks', cat: 'Accessories', sizes: '' },
-    { img: 'img-acc-duffel.webp', name: 'Duffel Bag', cat: 'Accessories', sizes: '' },
-    { img: 'img-acc-keychain-set.webp', name: 'Keychain Set', cat: 'Accessories', sizes: '' },
-    { img: 'img-acc-sticker-pack.webp', name: 'Sticker Pack', cat: 'Accessories', sizes: '' },
-    { img: 'img-acc-phonecase.webp', name: 'Phone Case', cat: 'Accessories', sizes: '' },
-    { img: 'img-acc-plush.webp', name: 'Plush Panda Charm', cat: 'Accessories', sizes: '' },
-    { img: 'img-acc-tote.webp', name: 'Tote Bag', cat: 'Accessories', sizes: '' },
-    { img: 'img-acc-freshener.webp', name: 'Badge Air Freshener', cat: 'Accessories', sizes: '' }
-  ];
-  function houseImported(hp) {
-    return (window._items || []).some(function (i) {
-      return String(i.name || '').trim().toLowerCase() === hp.name.toLowerCase();
-    });
-  }
-  function renderHouseBlock() {
-    var box = document.getElementById('house-block');
-    if (!box) return;
-    var missing = HOUSE_PIECES.filter(function (hp) { return !houseImported(hp); });
-    var rows = HOUSE_PIECES.map(function (hp) {
-      return '<div class="admin-item"><span class="house-piece">' +
-        '<img class="house-thumb" src="' + esc(hp.img) + '" alt="">' +
-        '<span><strong>' + esc(hp.name) + '</strong><br>' +
-        '<span class="note">' + esc(hp.cat) + (houseImported(hp) ? ' - in your pieces' : ' - built in only, not in your pieces yet') + '</span></span></span></div>';
-    }).join('');
-    box.innerHTML = '<h3 class="house-title">HOUSE PIECES (BUILT INTO THE SITE)</h3>' +
-      '<p class="note">These pieces are built into the site itself, so they were never in your pieces list. Bring them in and they become real pieces - same names, same order - that you can edit or delete like any other.</p>' +
-      '<p class="note">The hoodie is the Panda Hoodie below — once it\'s in Your Pieces, its photo, price and sizes are edited there like any piece.</p>' +
-      rows +
-      (missing.length
-        ? '<button type="button" class="btn btn-dark" id="house-import" style="margin-top:12px">BRING ALL HOUSE PIECES INTO MY ADMIN</button>'
-        : '<p class="note" style="margin-top:12px">Done — they\'re in Your Pieces above, edit them like any piece.</p>');
-  }
-  document.getElementById('house-block').addEventListener('click', function (e) {
-    if (!e.target || e.target.id !== 'house-import') return;
-    var btn = e.target;
-    var missing = HOUSE_PIECES.filter(function (hp) { return !houseImported(hp); });
-    if (!missing.length) { renderHouseBlock(); return; }
-    btn.disabled = true;
-    say('Bringing house pieces in...');
-    var chain = Promise.resolve();
-    missing.forEach(function (hp) {
-      var i = HOUSE_PIECES.indexOf(hp);
-      var row = {
-        name: hp.name,
-        price: '',
-        category: hp.cat,
-        sizes: hp.sizes,
-        details: '',
-        media: [{ t: 'img', u: hp.img }],
-        is_new: false,
-        sold_out: false,
-        sort: i + 1,
-        // Staggered so the home page rails keep the built-in order
-        // (rails show newest first, so the first piece listed in
-        // HOUSE_PIECES gets the newest time).
-        created_at: new Date(Date.now() - i * 60000).toISOString()
-      };
-      chain = chain.then(function () {
-        return db.from('apparel_items').insert(row).then(function (r) {
-          if (r.error) throw new Error(r.error.message);
-        });
-      });
-    });
-    chain.then(function () {
-      say('Done - the house pieces are in Your Pieces above.');
-      loadItems();
-    }).catch(function (err) {
-      say('Import stopped: ' + err.message + ' Pieces already brought in stay - tap the button again to bring in the rest.');
-      loadItems();
-    });
   });
 
   // ---------- contact messages (read only) ----------
@@ -774,21 +668,27 @@
     });
   });
 
-  // ---------- built-in content (accessories teasers) ----------
+  // ---------- built-in content (home page pieces) ----------
   // The ten accessory mockups below are built into the site itself:
   // they mirror ACC_MOCKUPS + ACC_MOCKUPS_EXTRA in app.js, the
   // teaser cards the home page Accessories rail shows until real
-  // Accessories pieces exist. They are not products, so until now
-  // their photos could not be changed and they could not be taken
-  // off the site without importing them as pieces first. This
-  // section edits them in place instead. Changes are stored as
-  // content_text on the settings row, one piece per line:
-  // piece id | replacement photo link | hide
+  // Accessories pieces exist. They are not products; this section
+  // manages them in place - change a photo, hide one, delete one,
+  // or add a piece of your own - without making anything a product.
+  // Changes are stored as content_text on the settings row, one
+  // piece per line:
+  // piece id | photo link | state | name
   // The id is the built-in photo's file name without its extension.
-  // The photo link and the hide word are both optional - a line
-  // only exists for a piece the owner changed, and clearing both
-  // brings the built-in photo back. Hiding is a toggle, never a
-  // delete: untick it and the piece comes back.
+  // State is hide (off the site, still listed here), gone (deleted:
+  // off the site and out of this list), or empty. The name field is
+  // only used by pieces the owner adds; their ids start with
+  // custom-. A line only exists for a built-in the owner changed -
+  // clearing a line's photo and state brings the built-in photo
+  // back - while every custom piece always has a line, and deleting
+  // a custom piece removes its line entirely. The Reset button at
+  // the bottom of the section clears content_text back to empty:
+  // every built-in returns with its built-in photo and the custom
+  // pieces are removed.
   var CONTENT_BUILTINS = [
     { id: 'img-acc-beanie', img: 'img-acc-beanie.webp', name: 'Beanie' },
     { id: 'img-acc-trucker-cap', img: 'img-acc-trucker-cap.webp', name: 'Trucker Cap' },
@@ -802,39 +702,61 @@
     { id: 'img-acc-freshener', img: 'img-acc-freshener.webp', name: 'Badge Air Freshener' }
   ];
   var contentEdits = defaultContentEdits();
+  var contentCustoms = [];
   function defaultContentEdits() {
     var map = {};
-    CONTENT_BUILTINS.forEach(function (b) { map[b.id] = { img: '', hide: false }; });
+    CONTENT_BUILTINS.forEach(function (b) { map[b.id] = { img: '', hide: false, gone: false }; });
     return map;
   }
   function parseContentEdits(text) {
     var map = defaultContentEdits();
+    var customs = [];
     String(text || '').split('\n').forEach(function (line) {
       var parts = line.split('|');
       if (parts.length < 2) return;
       var id = parts[0].trim();
-      if (!map.hasOwnProperty(id)) return;
       var img = (parts[1] || '').trim();
       var state = (parts[2] || '').trim();
+      if (id.indexOf('custom-') === 0) {
+        if (state === 'gone') return;
+        customs.push({ id: id, img: img, name: parts.slice(3).join('|').trim(), hide: state === 'hide' });
+        return;
+      }
+      if (!map.hasOwnProperty(id)) return;
       if (img) map[id].img = img;
       if (state === 'hide') map[id].hide = true;
+      if (state === 'gone') map[id].gone = true;
     });
+    contentCustoms = customs;
     return map;
   }
   function serializeContentEdits() {
-    return CONTENT_BUILTINS.filter(function (b) {
+    var lines = CONTENT_BUILTINS.filter(function (b) {
       var e = contentEdits[b.id];
-      return e && (e.img || e.hide);
+      return e && (e.img || e.hide || e.gone);
     }).map(function (b) {
       var e = contentEdits[b.id];
-      return b.id + ' | ' + e.img + ' | ' + (e.hide ? 'hide' : '');
-    }).join('\n');
+      return b.id + ' | ' + e.img + ' | ' + (e.gone ? 'gone' : (e.hide ? 'hide' : ''));
+    });
+    contentCustoms.forEach(function (c) {
+      lines.push(c.id + ' | ' + c.img + ' | ' + (c.hide ? 'hide' : '') + ' | ' + c.name);
+    });
+    return lines.join('\n');
+  }
+  function findCustom(id) {
+    for (var i = 0; i < contentCustoms.length; i++) {
+      if (contentCustoms[i].id === id) return contentCustoms[i];
+    }
+    return null;
   }
   function renderContentRows() {
     var box = document.getElementById('content-rows');
     if (!box) return;
-    box.innerHTML = CONTENT_BUILTINS.map(function (b) {
-      var e = contentEdits[b.id] || { img: '', hide: false };
+    var html = CONTENT_BUILTINS.filter(function (b) {
+      var e = contentEdits[b.id];
+      return !e || !e.gone;
+    }).map(function (b) {
+      var e = contentEdits[b.id] || { img: '', hide: false, gone: false };
       var eff = e.img || b.img;
       var thumb = '<a class="card-thumb" href="' + esc(eff) + '" target="_blank" rel="noopener">' +
         '<img class="edit-thumb-lg" src="' + esc(eff) + '" alt=""></a>';
@@ -847,45 +769,148 @@
         '<input type="file" accept="image/*" data-content-file="' + esc(b.id) + '">' +
         '<button type="button" class="btn btn-line card-btn" data-content-upload="' + esc(b.id) + '">Upload + use this photo</button>' +
         '<label class="check"><input type="checkbox" data-content-hide="' + esc(b.id) + '"' + (e.hide ? ' checked' : '') + '> Hide this from the site</label>' +
+        '<button type="button" class="btn btn-danger card-btn" data-content-del="' + esc(b.id) + '">Delete this piece</button>' +
         '</div></div>';
     }).join('');
+    html += contentCustoms.map(function (c) {
+      var thumb = c.img
+        ? '<a class="card-thumb" href="' + esc(c.img) + '" target="_blank" rel="noopener">' +
+          '<img class="edit-thumb-lg" src="' + esc(c.img) + '" alt=""></a>'
+        : '<div class="edit-thumb-lg thumb-empty">No photo yet</div>';
+      return '<div class="edit-card look-card">' + thumb +
+        '<div class="card-fields">' +
+        '<div class="tile-cat">' + esc(c.name) + '</div>' +
+        '<p class="tile-source">' + (c.hide ? 'Added by you — hidden from the site' : 'Added by you') + '</p>' +
+        '<label>Photo link — you don\'t need to type here; uploading a photo fills it in</label>' +
+        '<input type="text" data-custom-url="' + esc(c.id) + '" value="' + esc(c.img) + '" placeholder="Photo link (or upload below)">' +
+        '<input type="file" accept="image/*" data-custom-file="' + esc(c.id) + '">' +
+        '<button type="button" class="btn btn-line card-btn" data-custom-upload="' + esc(c.id) + '">Upload + use this photo</button>' +
+        '<label class="check"><input type="checkbox" data-custom-hide="' + esc(c.id) + '"' + (c.hide ? ' checked' : '') + '> Hide this from the site</label>' +
+        '<button type="button" class="btn btn-danger card-btn" data-custom-del="' + esc(c.id) + '">Delete this piece</button>' +
+        '</div></div>';
+    }).join('');
+    box.innerHTML = html || '<p class="note">Nothing here right now — add a piece above, or Reset below to bring the built-in pieces back.</p>';
+  }
+  function uploadContentPhoto(file, btn, done) {
+    btn.disabled = true;
+    say('Uploading photo...');
+    var ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+    var path = 'content/' + Date.now() + '.' + ext;
+    db.storage.from('apparel-photos').upload(path, file).then(function (r) {
+      btn.disabled = false;
+      if (r.error) { say('Upload failed: ' + r.error.message); return; }
+      done(db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl);
+    });
+  }
+  function pickedContentFile(e, attr) {
+    var card = e.target.closest('.edit-card');
+    var input = card ? card.querySelector('[' + attr + ']') : null;
+    if (!input || !input.files || !input.files.length) {
+      say('Pick a photo first, then tap Upload + use this photo.');
+      return null;
+    }
+    return input.files[0];
   }
   document.getElementById('content-rows').addEventListener('input', function (e) {
     var id = e.target.getAttribute('data-content-url');
-    if (id === null) return;
-    contentEdits[id].img = e.target.value.trim();
+    if (id !== null) {
+      if (contentEdits[id]) contentEdits[id].img = e.target.value.trim();
+      return;
+    }
+    var cid = e.target.getAttribute('data-custom-url');
+    if (cid !== null) {
+      var c = findCustom(cid);
+      if (c) c.img = e.target.value.trim();
+    }
   });
   document.getElementById('content-rows').addEventListener('change', function (e) {
     var hid = e.target.getAttribute('data-content-hide');
     if (hid !== null) {
-      contentEdits[hid].hide = e.target.checked;
+      if (contentEdits[hid]) contentEdits[hid].hide = e.target.checked;
       renderContentRows();
       return;
     }
-    if (e.target.getAttribute('data-content-url') !== null) renderContentRows();
+    var chid = e.target.getAttribute('data-custom-hide');
+    if (chid !== null) {
+      var c = findCustom(chid);
+      if (c) c.hide = e.target.checked;
+      renderContentRows();
+      return;
+    }
+    if (e.target.getAttribute('data-content-url') !== null ||
+        e.target.getAttribute('data-custom-url') !== null) renderContentRows();
   });
   document.getElementById('content-rows').addEventListener('click', function (e) {
     var up = e.target.getAttribute('data-content-upload');
-    if (up === null) return;
-    var card = e.target.closest('.edit-card');
-    var input = card ? card.querySelector('[data-content-file]') : null;
+    if (up !== null) {
+      var f = pickedContentFile(e, 'data-content-file');
+      if (!f) return;
+      uploadContentPhoto(f, e.target, function (url) {
+        if (contentEdits[up]) contentEdits[up].img = url;
+        renderContentRows();
+        say('Photo uploaded — now tap Save built-in content.');
+      });
+      return;
+    }
+    var cup = e.target.getAttribute('data-custom-upload');
+    if (cup !== null) {
+      var cf = pickedContentFile(e, 'data-custom-file');
+      if (!cf) return;
+      uploadContentPhoto(cf, e.target, function (url) {
+        var c = findCustom(cup);
+        if (c) c.img = url;
+        renderContentRows();
+        say('Photo uploaded — now tap Save built-in content.');
+      });
+      return;
+    }
+    var del = e.target.getAttribute('data-content-del');
+    if (del !== null) {
+      if (!armDelete(e.target, 'content:' + del)) return;
+      if (contentEdits[del]) contentEdits[del].gone = true;
+      renderContentRows();
+      say('Piece deleted from the list — tap Save built-in content to take it off the site. Reset at the bottom of the section brings it back.');
+      return;
+    }
+    var cdel = e.target.getAttribute('data-custom-del');
+    if (cdel !== null) {
+      if (!armDelete(e.target, 'custom:' + cdel)) return;
+      contentCustoms = contentCustoms.filter(function (c) { return c.id !== cdel; });
+      renderContentRows();
+      say('Piece deleted — tap Save built-in content to make it final.');
+    }
+  });
+  document.getElementById('content-add-upload').addEventListener('click', function () {
+    var input = document.getElementById('content-add-file');
     if (!input || !input.files || !input.files.length) {
       say('Pick a photo first, then tap Upload + use this photo.');
       return;
     }
-    var f = input.files[0];
-    var btn = e.target;
-    btn.disabled = true;
-    say('Uploading photo...');
-    var ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
-    var path = 'content/' + Date.now() + '.' + ext;
-    db.storage.from('apparel-photos').upload(path, f).then(function (r) {
-      btn.disabled = false;
-      if (r.error) { say('Upload failed: ' + r.error.message); return; }
-      contentEdits[up].img = db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl;
-      renderContentRows();
-      say('Photo uploaded — now tap Save built-in content.');
+    uploadContentPhoto(input.files[0], this, function (url) {
+      document.getElementById('content-add-url').value = url;
+      say('Photo uploaded — give the piece a name, then tap ADD TO THE HOME PAGE.');
     });
+  });
+  document.getElementById('content-add-btn').addEventListener('click', function () {
+    var name = document.getElementById('content-add-name').value.trim().replace(/[\r\n]+/g, ' ');
+    var img = document.getElementById('content-add-url').value.trim();
+    if (!name) { say('Give the new piece a name first.'); return; }
+    if (!img) { say('Add a photo link or upload a photo first.'); return; }
+    contentCustoms.push({ id: 'custom-' + Date.now().toString(36), img: img, name: name, hide: false });
+    document.getElementById('content-add-name').value = '';
+    document.getElementById('content-add-url').value = '';
+    document.getElementById('content-add-file').value = '';
+    renderContentRows();
+    say('Added — it is in the list below. Tap Save built-in content to put it on the home page.');
+  });
+  document.getElementById('content-reset').addEventListener('click', function () {
+    var btn = this;
+    if (!armDelete(btn, 'content-reset', 'TAP AGAIN TO RESET ALL BUILT-IN CONTENT')) return;
+    btn.textContent = btn.getAttribute('data-orig-text') || 'Reset built-in content to original';
+    contentEdits = defaultContentEdits();
+    contentCustoms = [];
+    renderContentRows();
+    say('Built-in content is back to the original — tap Save built-in content to make it live.');
   });
   document.getElementById('content-save').addEventListener('click', function () {
     db.from('apparel_settings').update({ content_text: serializeContentEdits() }).eq('id', 1).then(function (r) {

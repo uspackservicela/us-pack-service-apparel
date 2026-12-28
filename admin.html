@@ -7,9 +7,9 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="admin-icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Apparel Admin">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=22"></script>
+<script src="config.js?v=23"></script>
 </head>
 <body>
 <div class="admin-wrap">
@@ -71,7 +71,6 @@
     <h2 class="sec-toggle" id="sec-items" tabindex="0" role="button" aria-expanded="false">Your pieces</h2>
     <div class="sec-body">
     <div id="items-list"></div>
-    <div id="house-block"></div>
     </div>
     </div>
 
@@ -150,10 +149,20 @@
     <h2 class="sec-toggle" tabindex="0" role="button" aria-expanded="false">Built-in content</h2>
     <div class="sec-body">
     <div class="panel">
-      <p class="note" style="margin-top:0">These are the built-in pieces on the home page. Change a photo or hide one here — no need to make it a product.</p>
+      <p class="note" style="margin-top:0">These are the pieces on the home page. Change a photo, hide one, delete one, or add your own — no need to make anything a product.</p>
       <p class="note hidden" id="content-hint">One more step first: run the add-content paste (SQL Editor — paste add-content.txt and tap Run) so these changes can be saved. Until then the site keeps the built-in photos as they are.</p>
-      <div id="content-rows"></div>
+      <label>New piece name</label>
+      <input id="content-add-name" type="text" placeholder="Name — e.g. Panda Wrist Strap">
+      <label>Photo link — you don't need to type here; uploading a photo fills it in</label>
+      <input id="content-add-url" type="text" placeholder="Photo link (or upload below)">
+      <input id="content-add-file" type="file" accept="image/*">
+      <button type="button" class="btn btn-line btn-small" id="content-add-upload" style="margin-top:10px">Upload + use this photo</button>
+      <br>
+      <button type="button" class="btn btn-dark" id="content-add-btn" style="margin-top:10px">ADD TO THE HOME PAGE</button>
+      <div id="content-rows" style="margin-top:14px"></div>
       <button class="btn btn-dark" id="content-save" style="margin-top:14px">Save built-in content</button>
+      <br>
+      <button type="button" class="btn btn-line btn-small" id="content-reset" style="margin-top:12px">Reset built-in content to original</button>
     </div>
     </div>
     </div>
@@ -172,6 +181,6 @@
     </div>
   </div>
 </div>
-<script src="admin.js?v=22"></script>
+<script src="admin.js?v=23"></script>
 </body>
 </html>

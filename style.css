@@ -395,9 +395,6 @@ button.cal-cell:hover{background:var(--paper2)}
 .admin-item{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;
   border:2px solid var(--line);padding:10px 12px;margin-bottom:8px;font-family:Arial,Helvetica,sans-serif;font-size:14px}
 .admin-item>span{min-width:0;overflow-wrap:anywhere}
-.house-title{font-family:Arial,Helvetica,sans-serif;font-weight:900;font-size:15px;letter-spacing:.03em;margin:22px 0 6px}
-.house-piece{display:flex;align-items:center;gap:10px;min-width:0}
-.house-thumb{width:52px;height:52px;flex:0 0 auto;object-fit:cover;border:2px solid var(--line);background:#fff}
 .dash{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;margin:16px 0 4px}
 .dash-cell{background:#fff;border:2px solid var(--line);padding:10px 14px;display:flex;
   flex-direction:column;justify-content:center;min-width:88px}

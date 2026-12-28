@@ -421,15 +421,21 @@
       '<div class="card-body"><div class="card-name">' + esc(m.name) + '</div></div></div>';
   }
   // ---------- built-in content overrides (owner-managed) ----------
-  // content_text lines: piece id | replacement photo link | hide.
-  // The id is the built-in photo's file name without its extension
-  // (img-acc-duffel for img-acc-duffel.webp). The owner edits these
-  // in the admin BUILT-IN CONTENT section: swap a teaser's photo or
-  // hide the teaser, without turning it into a product. Empty or
-  // missing content_text leaves the teasers exactly as built in.
+  // content_text lines: piece id | photo link | state | name.
+  // For a built-in teaser the id is its photo's file name without
+  // the extension (img-acc-duffel for img-acc-duffel.webp); state is
+  // hide or gone, both of which keep the teaser off the rail, and
+  // the photo link swaps its picture. Pieces the owner adds in the
+  // admin have ids starting with custom-, carry their name in the
+  // fourth field, and render after the built-ins. The owner manages
+  // all of this in the admin BUILT-IN CONTENT section, without
+  // turning anything into a product. Empty or missing content_text
+  // leaves the teasers exactly as built in.
   var CONTENT_OVERRIDES = {};
+  var CONTENT_CUSTOMS = [];
   function parseContent(text) {
     CONTENT_OVERRIDES = {};
+    CONTENT_CUSTOMS = [];
     String(text || '').split('\n').forEach(function (line) {
       var parts = line.split('|');
       if (parts.length < 2) return;
@@ -437,18 +443,28 @@
       var img = (parts[1] || '').trim();
       var state = (parts[2] || '').trim();
       if (!id) return;
-      if (img || state === 'hide') CONTENT_OVERRIDES[id] = { img: img, hide: state === 'hide' };
+      if (id.indexOf('custom-') === 0) {
+        if (img && state !== 'hide' && state !== 'gone') {
+          CONTENT_CUSTOMS.push({ img: img, name: parts.slice(3).join('|').trim() });
+        }
+        return;
+      }
+      if (img || state === 'hide' || state === 'gone') {
+        CONTENT_OVERRIDES[id] = { img: img, hide: state === 'hide' || state === 'gone' };
+      }
     });
   }
   function teaserId(img) {
     return String(img || '').split('/').pop().replace(/\.[a-z0-9]+$/i, '');
   }
   function visibleTeasers() {
-    return ACC_MOCKUPS.map(function (m) {
+    var list = ACC_MOCKUPS.map(function (m) {
       var o = CONTENT_OVERRIDES[teaserId(m.img)];
       if (o && o.hide) return null;
       return { img: (o && o.img) ? o.img : m.img, name: m.name };
     }).filter(function (m) { return m; });
+    CONTENT_CUSTOMS.forEach(function (c) { list.push({ img: c.img, name: c.name }); });
+    return list;
   }
   function renderRails() {
     // New Drops shows only when flagged pieces exist.
