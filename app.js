@@ -27,9 +27,6 @@
     { img: 'img-acc-keychain-set.webp', name: 'Keychain Set' },
     { img: 'img-acc-sticker-pack.webp', name: 'Sticker Pack' }
   ];
-  var LADIES_MOCKUPS = [
-    { img: 'img-womens-set.webp', name: 'Ladies Set' }
-  ];
   var ITEMS = [];
   var activeCat = 'All';
   var onlyNew = false;
@@ -356,8 +353,6 @@
     // category has products, mockup teaser cards until then.
     var acc = ITEMS.filter(function (i) { return i.category === 'Accessories'; }).sort(byNewest);
     document.getElementById('rail-acc').innerHTML = acc.length ? acc.map(card).join('') : ACC_MOCKUPS.map(viewCard).join('');
-    var ladies = ITEMS.filter(function (i) { return canonCat(i.category) === "Women's"; }).sort(byNewest);
-    document.getElementById('rail-ladies').innerHTML = ladies.length ? ladies.map(card).join('') : LADIES_MOCKUPS.map(viewCard).join('');
   }
 
   // ---------- modal + zoom lightbox ----------
