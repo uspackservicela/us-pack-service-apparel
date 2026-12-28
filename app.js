@@ -48,7 +48,7 @@
     "Women's": 'img-womens-set.webp',
     'USPS Ladies': 'img-womens-set.webp',
     'Slides': 'img-slides.webp',
-    'Accessories': 'img-monogram-shorts.webp'
+    'Accessories': 'img-acc-sticker-pack.webp'
   };
   // The women's category may be named "Women's" or "USPS Ladies" in the
   // database - both mean the same category everywhere in the code.
@@ -282,24 +282,32 @@
   });
 
   // ---------- tiles ----------
-  // Resolution order per category: (1) the owner's pinned thumbnail
-  // (tiles_text on the settings row, "Category | photo link" lines,
-  // managed in the admin COLLECTION TILES section), (2) the photo of
-  // the newest piece in that category, (3) the house photo in TILE_IMG.
+  // Resolution order per category: (1) the owner's pinned photo,
+  // (2) the owner's base photo, (3) the photo of the newest piece in
+  // that category, (4) the house photo in TILE_IMG. Pins and bases
+  // live in tiles_text on the settings row as "Category | pin | base"
+  // lines (managed in the admin COLLECTION TILES section); older
+  // two-field lines ("Category | photo link") still read as a pin.
   var TILE_PINS = {};
+  var TILE_BASES = {};
   function parseTiles(text) {
     TILE_PINS = {};
+    TILE_BASES = {};
     String(text || '').split('\n').forEach(function (line) {
-      var i = line.indexOf('|');
-      if (i === -1) return;
-      var c = line.slice(0, i).trim();
-      var u = line.slice(i + 1).trim();
-      if (c && u) TILE_PINS[canonCat(c)] = u;
+      var parts = line.split('|');
+      if (parts.length < 2) return;
+      var c = parts[0].trim();
+      var pin = (parts[1] || '').trim();
+      var base = (parts[2] || '').trim();
+      if (!c) return;
+      if (pin) TILE_PINS[canonCat(c)] = pin;
+      if (base) TILE_BASES[canonCat(c)] = base;
     });
   }
   function tileImgFor(c) {
     var key = canonCat(c);
     if (TILE_PINS[key]) return TILE_PINS[key];
+    if (TILE_BASES[key]) return TILE_BASES[key];
     var covers = ITEMS.filter(function (i) { return canonCat(i.category) === key; })
       .sort(byNewest).map(coverOf).filter(function (u) { return u; });
     if (covers.length) return covers[0];

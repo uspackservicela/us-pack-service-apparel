@@ -287,6 +287,7 @@
           '<button class="btn btn-small btn-danger" data-del="' + i.id + '">Delete</button></span></div>';
       }).join('') || '<p class="note">No pieces yet - add your first one above.</p>';
       renderTileRows();
+      renderHouseBlock();
     });
   }
   document.getElementById('items-list').addEventListener('click', function (e) {
@@ -319,6 +320,92 @@
         else { say('Piece deleted.'); loadItems(); }
       });
     }
+  });
+
+  // ---------- house pieces (built into the site) ----------
+  // The accessories below are built into the site itself: they mirror
+  // ACC_MOCKUPS + ACC_MOCKUPS_EXTRA in app.js, the teaser cards the
+  // home page Accessories rail shows until real Accessories pieces
+  // exist. They were never database rows, so they never appeared in
+  // Your pieces and their photos could not be changed here. Bringing
+  // them in inserts each one as a real apparel_items row (photo = its
+  // built-in photo file, as a one-photo media list), after which it
+  // edits and deletes like any other piece. The storefront never
+  // shows a piece twice: the shop grid reads the database only, and
+  // the Accessories rail switches to the real pieces the moment any
+  // exist, so the built-in cards step aside. Running the import again
+  // is safe - any name already in Your pieces is skipped.
+  var HOUSE_PIECES = [
+    { img: 'img-acc-beanie.webp', name: 'Beanie' },
+    { img: 'img-acc-trucker-cap.webp', name: 'Trucker Cap' },
+    { img: 'img-acc-socks.webp', name: 'Crew Socks' },
+    { img: 'img-acc-duffel.webp', name: 'Duffel Bag' },
+    { img: 'img-acc-keychain-set.webp', name: 'Keychain Set' },
+    { img: 'img-acc-sticker-pack.webp', name: 'Sticker Pack' },
+    { img: 'img-acc-phonecase.webp', name: 'Phone Case' },
+    { img: 'img-acc-plush.webp', name: 'Plush Panda Charm' },
+    { img: 'img-acc-tote.webp', name: 'Tote Bag' },
+    { img: 'img-acc-freshener.webp', name: 'Badge Air Freshener' }
+  ];
+  function houseImported(hp) {
+    return (window._items || []).some(function (i) {
+      return String(i.name || '').trim().toLowerCase() === hp.name.toLowerCase();
+    });
+  }
+  function renderHouseBlock() {
+    var box = document.getElementById('house-block');
+    if (!box) return;
+    var missing = HOUSE_PIECES.filter(function (hp) { return !houseImported(hp); });
+    var rows = HOUSE_PIECES.map(function (hp) {
+      return '<div class="admin-item"><span class="house-piece">' +
+        '<img class="house-thumb" src="' + esc(hp.img) + '" alt="">' +
+        '<span><strong>' + esc(hp.name) + '</strong><br>' +
+        '<span class="note">Accessories' + (houseImported(hp) ? ' - in your pieces' : ' - built in only, not in your pieces yet') + '</span></span></span></div>';
+    }).join('');
+    box.innerHTML = '<h3 class="house-title">HOUSE PIECES (BUILT INTO THE SITE)</h3>' +
+      '<p class="note">These pieces are built into the site itself, so they were never in your pieces list. Bring them in and they become real pieces - same names, same order - that you can edit or delete like any other.</p>' +
+      rows +
+      (missing.length
+        ? '<button type="button" class="btn btn-dark" id="house-import" style="margin-top:12px">BRING ALL HOUSE PIECES INTO MY ADMIN</button>'
+        : '<p class="note" style="margin-top:12px">Done — they\'re in Your Pieces above, edit them like any piece.</p>');
+  }
+  document.getElementById('house-block').addEventListener('click', function (e) {
+    if (!e.target || e.target.id !== 'house-import') return;
+    var btn = e.target;
+    var missing = HOUSE_PIECES.filter(function (hp) { return !houseImported(hp); });
+    if (!missing.length) { renderHouseBlock(); return; }
+    btn.disabled = true;
+    say('Bringing house pieces in...');
+    var chain = Promise.resolve();
+    missing.forEach(function (hp) {
+      var i = HOUSE_PIECES.indexOf(hp);
+      var row = {
+        name: hp.name,
+        price: '',
+        category: 'Accessories',
+        sizes: '',
+        details: '',
+        media: [{ t: 'img', u: hp.img }],
+        is_new: false,
+        sold_out: false,
+        sort: i + 1,
+        // Staggered so the home page rail keeps the built-in order
+        // (the rail shows newest first, so Beanie gets the newest time).
+        created_at: new Date(Date.now() - i * 60000).toISOString()
+      };
+      chain = chain.then(function () {
+        return db.from('apparel_items').insert(row).then(function (r) {
+          if (r.error) throw new Error(r.error.message);
+        });
+      });
+    });
+    chain.then(function () {
+      say('Done - the house pieces are in Your Pieces above.');
+      loadItems();
+    }).catch(function (err) {
+      say('Import stopped: ' + err.message + ' Pieces already brought in stay - tap the button again to bring in the rest.');
+      loadItems();
+    });
   });
 
   // ---------- contact messages (read only) ----------
@@ -429,10 +516,12 @@
   });
 
   // ---------- collection tiles ----------
-  // Stored as tiles_text on the settings row, one pin per line:
-  // Category | photo link. A pinned photo wins on the home page;
-  // with no pin the tile follows the newest piece in the category,
-  // then the house photo in TILE_IMG below.
+  // Stored as tiles_text on the settings row, one line per category:
+  // Category | pin photo | base photo. Either photo may be empty and
+  // old lines with only "Category | pin photo" still parse. On the
+  // home page a pin wins; with no pin the base photo shows; with
+  // neither, the tile follows the newest piece in the category, then
+  // the house photo in TILE_IMG below.
   var TILE_CATS = ['Fleece', 'Tees', 'Shorts', "Women's", 'Slides', 'Accessories'];
   var TILE_IMG = {
     'Fleece': 'img-sweats-set.webp',
@@ -440,22 +529,27 @@
     'Shorts': 'img-mesh-shorts.webp',
     "Women's": 'img-womens-set.webp',
     'Slides': 'img-slides.webp',
-    'Accessories': 'img-monogram-shorts.webp'
+    'Accessories': 'img-acc-sticker-pack.webp'
   };
   var tilePins = {};
+  var tileBases = {};
   function canonTileCat(c) {
     return (c === "Women's" || c === 'USPS Ladies') ? "Women's" : c;
   }
-  function parseTilePins(text) {
+  function parseTileText(text) {
     var pins = {};
+    var bases = {};
     String(text || '').split('\n').forEach(function (line) {
-      var i = line.indexOf('|');
-      if (i === -1) return;
-      var c = line.slice(0, i).trim();
-      var u = line.slice(i + 1).trim();
-      if (c && u) pins[canonTileCat(c)] = u;
+      var parts = line.split('|');
+      if (parts.length < 2) return;
+      var c = parts[0].trim();
+      var pin = (parts[1] || '').trim();
+      var base = (parts[2] || '').trim();
+      if (!c) return;
+      if (pin) pins[canonTileCat(c)] = pin;
+      if (base) bases[canonTileCat(c)] = base;
     });
-    return pins;
+    return { pins: pins, bases: bases };
   }
   function newestTileCover(cat) {
     var key = canonTileCat(cat);
@@ -473,6 +567,7 @@
   function effectiveTile(cat) {
     var key = canonTileCat(cat);
     if (tilePins[key]) return { u: tilePins[key], how: 'Pinned by you' };
+    if (tileBases[key]) return { u: tileBases[key], how: 'Base photo set by you' };
     var auto = newestTileCover(cat);
     if (auto) return { u: auto, how: 'Automatic - newest piece' };
     return { u: TILE_IMG[key] || '', how: 'House photo' };
@@ -481,8 +576,10 @@
     var box = document.getElementById('tile-rows');
     if (!box) return;
     box.innerHTML = TILE_CATS.map(function (c) {
+      var key = canonTileCat(c);
       var eff = effectiveTile(c);
-      var pinned = !!tilePins[canonTileCat(c)];
+      var pinned = !!tilePins[key];
+      var base = tileBases[key] || '';
       var thumb = eff.u
         ? '<a class="card-thumb" href="' + esc(eff.u) + '" target="_blank" rel="noopener">' +
           '<img class="edit-thumb-lg" src="' + esc(eff.u) + '" alt=""></a>'
@@ -492,18 +589,32 @@
         '<div class="tile-cat">' + esc(c) + '</div>' +
         '<p class="tile-source">' + eff.how + '</p>' +
         '<label>Pin your own photo to this collection</label>' +
-        '<input type="file" accept="image/*">' +
+        '<input type="file" accept="image/*" data-tile-pin-file="' + esc(c) + '">' +
         '<button type="button" class="btn btn-line card-btn" data-tile-pin="' + esc(c) + '">Pin this photo</button>' +
         (pinned ? '<button type="button" class="btn btn-danger card-btn" data-tile-clear="' + esc(c) + '">Clear pin — back to automatic</button>' : '') +
+        '<label>Base photo — shows when nothing is pinned (you don\'t need to type here; uploading a photo fills it in)</label>' +
+        '<input type="text" data-tile-base="' + esc(c) + '" value="' + esc(base) + '" placeholder="House photo: ' + esc(TILE_IMG[key] || '') + '">' +
+        '<input type="file" accept="image/*" data-tile-base-file="' + esc(c) + '">' +
+        '<button type="button" class="btn btn-line card-btn" data-tile-base-upload="' + esc(c) + '">Upload base photo</button>' +
+        (base ? '<button type="button" class="btn btn-danger card-btn" data-tile-base-clear="' + esc(c) + '">Clear base — back to house photo</button>' : '') +
         '</div></div>';
     }).join('');
   }
+  document.getElementById('tile-rows').addEventListener('input', function (e) {
+    var bc = e.target.getAttribute('data-tile-base');
+    if (bc === null) return;
+    var key = canonTileCat(bc);
+    var v = e.target.value.trim();
+    if (v) tileBases[key] = v; else delete tileBases[key];
+  });
   document.getElementById('tile-rows').addEventListener('click', function (e) {
     var pin = e.target.getAttribute('data-tile-pin');
     var clear = e.target.getAttribute('data-tile-clear');
+    var baseUp = e.target.getAttribute('data-tile-base-upload');
+    var baseClear = e.target.getAttribute('data-tile-base-clear');
     if (pin !== null) {
       var row = e.target.closest('.tile-card');
-      var input = row ? row.querySelector('input[type="file"]') : null;
+      var input = row ? row.querySelector('[data-tile-pin-file]') : null;
       if (!input || !input.files || !input.files.length) {
         say('Pick a photo for ' + pin + ' first, then tap Pin photo.');
         return;
@@ -528,10 +639,44 @@
       renderTileRows();
       say(clear + ' tile is automatic again - now tap Save collection tiles.');
     }
+    if (baseUp !== null) {
+      var brow = e.target.closest('.tile-card');
+      var binput = brow ? brow.querySelector('[data-tile-base-file]') : null;
+      if (!binput || !binput.files || !binput.files.length) {
+        say('Pick a photo for the ' + baseUp + ' base first, then tap Upload base photo.');
+        return;
+      }
+      var bf = binput.files[0];
+      var bbtn = e.target;
+      bbtn.disabled = true;
+      say('Uploading base photo...');
+      var bext = (bf.name.split('.').pop() || 'jpg').toLowerCase();
+      var bpath = 'tiles/' + Date.now() + '.' + bext;
+      db.storage.from('apparel-photos').upload(bpath, bf).then(function (r) {
+        bbtn.disabled = false;
+        if (r.error) { say('Upload failed: ' + r.error.message); return; }
+        tileBases[canonTileCat(baseUp)] = db.storage.from('apparel-photos').getPublicUrl(bpath).data.publicUrl;
+        renderTileRows();
+        say('Base photo set for ' + baseUp + ' - now tap Save collection tiles.');
+      });
+    }
+    if (baseClear !== null) {
+      if (!armDelete(e.target, 'tilebase:' + canonTileCat(baseClear))) return;
+      delete tileBases[canonTileCat(baseClear)];
+      renderTileRows();
+      say(baseClear + ' base photo cleared - now tap Save collection tiles.');
+    }
   });
   document.getElementById('tiles-save').addEventListener('click', function () {
-    var lines = TILE_CATS.filter(function (c) { return tilePins[canonTileCat(c)]; })
-      .map(function (c) { return c + ' | ' + tilePins[canonTileCat(c)]; });
+    var lines = TILE_CATS.filter(function (c) {
+      var k = canonTileCat(c);
+      return tilePins[k] || tileBases[k];
+    }).map(function (c) {
+      var k = canonTileCat(c);
+      var pin = tilePins[k] || '';
+      var base = tileBases[k] || '';
+      return base ? c + ' | ' + pin + ' | ' + base : c + ' | ' + pin;
+    });
     db.from('apparel_settings').update({ tiles_text: lines.join('\n') }).eq('id', 1).then(function (r) {
       say(r.error ? 'Save failed: ' + r.error.message : 'Collection tiles saved - the home page uses the new photos.');
     });
@@ -600,7 +745,9 @@
       lookRows = parseLookbook(r.data.lookbook_text);
       if (!lookRows.length) lookRows = LOOK_DEFAULTS.slice();
       renderLookRows();
-      tilePins = parseTilePins(r.data.tiles_text);
+      var tt = parseTileText(r.data.tiles_text);
+      tilePins = tt.pins;
+      tileBases = tt.bases;
       renderTileRows();
     });
   }

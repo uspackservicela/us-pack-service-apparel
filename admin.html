@@ -7,9 +7,9 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="admin-icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Apparel Admin">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=18"></script>
+<script src="config.js?v=19"></script>
 </head>
 <body>
 <div class="admin-wrap">
@@ -71,6 +71,7 @@
     <h2 class="sec-toggle" id="sec-items" tabindex="0" role="button" aria-expanded="false">Your pieces</h2>
     <div class="sec-body">
     <div id="items-list"></div>
+    <div id="house-block"></div>
     </div>
     </div>
 
@@ -123,7 +124,7 @@
     <h2 class="sec-toggle" id="sec-tiles" tabindex="0" role="button" aria-expanded="false">Collection tiles</h2>
     <div class="sec-body">
     <div class="panel">
-      <p class="note" style="margin-top:0">The six collection photos on the home page. Left alone, each one follows your newest piece in that collection automatically. Pin your own photo to a collection and it stays put until you clear it.</p>
+      <p class="note" style="margin-top:0">The six collection photos on the home page. PIN: pin your own photo to a collection and it stays on the tile until you clear it. BASE PHOTO: set a base photo and it shows whenever nothing is pinned - it takes the place of the built-in house photo. With neither set, the tile follows your newest piece in that collection automatically.</p>
       <div id="tile-rows"></div>
       <button class="btn btn-dark" id="tiles-save" style="margin-top:14px">Save collection tiles</button>
     </div>
@@ -144,6 +145,6 @@
     </div>
   </div>
 </div>
-<script src="admin.js?v=18"></script>
+<script src="admin.js?v=19"></script>
 </body>
 </html>
