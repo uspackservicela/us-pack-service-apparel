@@ -7,9 +7,9 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="admin-icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Apparel Admin">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=17">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script>
+<script src="config.js?v=17"></script>
 </head>
 <body>
 <div class="admin-wrap">
@@ -39,7 +39,9 @@
     <p id="status"></p>
     <button class="btn btn-line btn-small" id="logout-btn">Log out</button>
 
-    <h2>Add / edit a piece</h2>
+    <div class="admin-sec" data-sec="add">
+    <h2 class="sec-toggle" tabindex="0" role="button" aria-expanded="true">Add / edit a piece</h2>
+    <div class="sec-body">
     <div class="panel">
       <input type="hidden" id="item-id">
       <label>Name</label>
@@ -62,17 +64,33 @@
       <button class="btn btn-dark" id="item-save" style="margin-top:14px">Save piece</button>
       <button class="btn btn-line" id="item-clear" style="margin-top:14px">Clear form</button>
     </div>
+    </div>
+    </div>
 
-    <h2 id="sec-items">Your pieces</h2>
+    <div class="admin-sec" data-sec="items">
+    <h2 class="sec-toggle" id="sec-items" tabindex="0" role="button" aria-expanded="false">Your pieces</h2>
+    <div class="sec-body">
     <div id="items-list"></div>
+    </div>
+    </div>
 
-    <h2 id="sec-messages">Messages</h2>
+    <div class="admin-sec" data-sec="messages">
+    <h2 class="sec-toggle" id="sec-messages" tabindex="0" role="button" aria-expanded="false">Messages</h2>
+    <div class="sec-body">
     <div id="messages-list"></div>
+    </div>
+    </div>
 
-    <h2 id="sec-emails">Email list</h2>
+    <div class="admin-sec" data-sec="emails">
+    <h2 class="sec-toggle" id="sec-emails" tabindex="0" role="button" aria-expanded="false">Email list</h2>
+    <div class="sec-body">
     <div id="emails-list"></div>
+    </div>
+    </div>
 
-    <h2>Site details</h2>
+    <div class="admin-sec" data-sec="details">
+    <h2 class="sec-toggle" tabindex="0" role="button" aria-expanded="false">Site details</h2>
+    <div class="sec-body">
     <div class="panel">
       <label>Announcement (runs across the top of the site)</label>
       <input id="set-announcement" type="text">
@@ -82,8 +100,12 @@
       <input id="set-instagram" type="text">
       <button class="btn btn-dark" id="settings-save" style="margin-top:14px">Save site details</button>
     </div>
+    </div>
+    </div>
 
-    <h2>Lookbook</h2>
+    <div class="admin-sec" data-sec="lookbook">
+    <h2 class="sec-toggle" tabindex="0" role="button" aria-expanded="false">Lookbook</h2>
+    <div class="sec-body">
     <div class="panel">
       <p class="note" style="margin-top:0">The photos in the LOOKBOOK section on the home page. One row per photo: paste a photo link and a caption, or upload a photo and it adds itself as a new row.</p>
       <div id="look-rows"></div>
@@ -94,15 +116,23 @@
       <br>
       <button class="btn btn-dark" id="look-save" style="margin-top:14px">Save lookbook</button>
     </div>
+    </div>
+    </div>
 
-    <h2 id="sec-tiles">Collection tiles</h2>
+    <div class="admin-sec" data-sec="tiles">
+    <h2 class="sec-toggle" id="sec-tiles" tabindex="0" role="button" aria-expanded="false">Collection tiles</h2>
+    <div class="sec-body">
     <div class="panel">
       <p class="note" style="margin-top:0">The six collection photos on the home page. Left alone, each one follows your newest piece in that collection automatically. Pin your own photo to a collection and it stays put until you clear it.</p>
       <div id="tile-rows"></div>
       <button class="btn btn-dark" id="tiles-save" style="margin-top:14px">Save collection tiles</button>
     </div>
+    </div>
+    </div>
 
-    <h2>Drop calendar</h2>
+    <div class="admin-sec" data-sec="drops">
+    <h2 class="sec-toggle" tabindex="0" role="button" aria-expanded="false">Drop calendar</h2>
+    <div class="sec-body">
     <div class="panel">
       <p class="note" style="margin-top:0">Pick a day, then name the drop in your own words. On the site, that day gets an orange dot — when someone taps it, they see exactly what you wrote here.</p>
       <div id="drop-rows"></div>
@@ -110,8 +140,10 @@
       <br>
       <button class="btn btn-dark" id="drops-save" style="margin-top:14px">Save calendar</button>
     </div>
+    </div>
+    </div>
   </div>
 </div>
-<script src="admin.js"></script>
+<script src="admin.js?v=17"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 /* US Pack Service - Apparel. Streetwear: black bar, slab type, dense rails. */
 :root{
-  --paper:#FAF8F5; --paper2:#ece4d4; --ink:#141210; --ink2:#5c554a;
+  --paper:#FAF8F5; --paper2:#EFEBE6; --ink:#141210; --ink2:#5c554a;
   --orange:#e8641e; --orange2:#f49a2a; --line:#141210; --bar:#0d0c0a;
   --slab:'Alfa Slab One', 'Arial Black', Arial, sans-serif;
   --sans:'Archivo', Arial, Helvetica, sans-serif;
@@ -239,8 +239,8 @@ a{color:var(--ink)}
 .cal-week span{text-align:center;font-size:11px;font-weight:800;letter-spacing:.14em;
   text-transform:uppercase;color:var(--ink2);padding:7px 0}
 .cal-cell{position:relative;aspect-ratio:1/1;display:flex;align-items:flex-start;justify-content:center;
-  padding-top:9px;font-size:14px;font-weight:700;border:1px solid #e4dbc9;background:#fff;color:var(--ink)}
-.cal-cell.blank{background:var(--paper);border-color:#e4dbc9}
+  padding-top:9px;font-size:14px;font-weight:700;border:1px solid #E3DED6;background:#fff;color:var(--ink)}
+.cal-cell.blank{background:var(--paper);border-color:#E3DED6}
 button.cal-cell{font-family:var(--sans);cursor:pointer;width:100%}
 button.cal-cell:hover{background:var(--paper2)}
 .cal-cell.sel{background:var(--ink);color:#fff}
@@ -315,7 +315,7 @@ button.cal-cell:hover{background:var(--paper2)}
 .mslide .no-photo{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;background:var(--paper2)}
 .mslide .no-photo img{width:55%;opacity:.85}
 .mdots{display:flex;gap:6px;justify-content:center;padding:8px}
-.mdot{width:9px;height:9px;border-radius:50%;background:#cbbfa8}
+.mdot{width:9px;height:9px;border-radius:50%;background:#D8D3CB}
 .mdot.on{background:var(--orange)}
 #modal-media{position:relative}
 .mnav{position:absolute;top:38%;z-index:3;width:38px;height:38px;border-radius:50%;
@@ -460,3 +460,17 @@ button.cal-cell:hover{background:var(--paper2)}
 .thumb img,.thumb video{width:100%;height:100%;object-fit:cover}
 .thumb button{position:absolute;top:-9px;right:-9px;width:23px;height:23px;border-radius:50%;border:none;
   background:#b3261e;color:#fff;font-weight:700;cursor:pointer;line-height:1}
+
+/* admin: collapsible sections (v17) */
+.admin-sec{margin:0}
+.sec-toggle{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.sec-toggle::after{content:'\25BE';flex:0 0 auto;font-size:15px;color:var(--orange);
+  transition:transform .18s ease;line-height:1}
+.admin-sec.closed .sec-toggle::after{transform:rotate(-90deg)}
+.admin-sec.closed .sec-body{display:none}
+.sec-toggle:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+/* admin: two-tap delete confirm (v17) */
+.btn-danger.armed{background:#7c130d;border-color:#7c130d;box-shadow:0 0 0 3px rgba(179,38,30,.45);
+  animation:armpulse .5s ease infinite alternate}
+@keyframes armpulse{from{transform:scale(1)}to{transform:scale(1.02)}}

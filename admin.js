@@ -26,6 +26,35 @@
     document.getElementById('login-panel').classList.toggle('hidden', on);
     document.getElementById('admin-panel').classList.toggle('hidden', !on);
   }
+  // ---------- two-tap delete confirm ----------
+  // First tap arms a delete button for 3 seconds; only a second tap
+  // while it is armed actually deletes. No browser confirm dialogs,
+  // so a stray tap mid-scroll can never delete anything.
+  var armTimers = {};
+  function armDelete(btn, key) {
+    if (!btn) return true;
+    if (btn.getAttribute('data-armed') === '1') {
+      btn.removeAttribute('data-armed');
+      btn.classList.remove('armed');
+      if (armTimers[key]) { clearTimeout(armTimers[key]); delete armTimers[key]; }
+      return true;
+    }
+    btn.setAttribute('data-armed', '1');
+    if (!btn.getAttribute('data-orig-text')) btn.setAttribute('data-orig-text', btn.textContent);
+    btn.textContent = 'TAP AGAIN TO CONFIRM DELETE';
+    btn.classList.add('armed');
+    if (armTimers[key]) clearTimeout(armTimers[key]);
+    armTimers[key] = setTimeout(function () {
+      delete armTimers[key];
+      if (!btn.isConnected) return;
+      btn.removeAttribute('data-armed');
+      btn.classList.remove('armed');
+      var orig = btn.getAttribute('data-orig-text');
+      if (orig) btn.textContent = orig;
+    }, 3000);
+    return false;
+  }
+
   document.getElementById('login-btn').addEventListener('click', function () {
     var email = document.getElementById('login-email').value.trim();
     var pw = document.getElementById('login-password').value;
@@ -40,6 +69,55 @@
   db.auth.getSession().then(function (r) {
     if (r.data.session) { showAdmin(true); loadAll(); }
   });
+
+  // ---------- collapsible sections ----------
+  // Every major section folds shut from its heading. Sections start
+  // closed except Add / edit; the open/closed layout is kept in
+  // sessionStorage, so a reload during this visit keeps his layout.
+  var SEC_KEY = 'usps_apparel_admin_secs';
+  function secState() {
+    try { return JSON.parse(sessionStorage.getItem(SEC_KEY) || '{}') || {}; }
+    catch (e) { return {}; }
+  }
+  function saveSecState() {
+    try {
+      var map = {};
+      Array.prototype.forEach.call(document.querySelectorAll('.admin-sec'), function (sec) {
+        map[sec.getAttribute('data-sec')] = !sec.classList.contains('closed');
+      });
+      sessionStorage.setItem(SEC_KEY, JSON.stringify(map));
+    } catch (e) { /* storage unavailable: sections still toggle */ }
+  }
+  function setSecOpen(sec, open) {
+    if (!sec) return;
+    sec.classList.toggle('closed', !open);
+    var head = sec.querySelector('.sec-toggle');
+    if (head) head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    saveSecState();
+  }
+  function openSectionFor(el) {
+    if (!el || !el.closest) return;
+    var sec = el.closest('.admin-sec');
+    if (sec && sec.classList.contains('closed')) setSecOpen(sec, true);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.sec-toggle'), function (head) {
+    function toggle() {
+      var sec = head.closest('.admin-sec');
+      if (sec) setSecOpen(sec, sec.classList.contains('closed'));
+    }
+    head.addEventListener('click', toggle);
+    head.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+    });
+  });
+  (function applySecState() {
+    var map = secState();
+    Array.prototype.forEach.call(document.querySelectorAll('.admin-sec'), function (sec) {
+      var key = sec.getAttribute('data-sec');
+      var open = (key in map) ? !!map[key] : (key === 'add');
+      setSecOpen(sec, open);
+    });
+  })();
 
   // ---------- dashboard navigation ----------
   // The stat boxes are shortcuts: tapping one scrolls to its section
@@ -58,6 +136,7 @@
     function go() {
       var h = document.getElementById(cell.getAttribute('data-goto'));
       if (!h) return;
+      openSectionFor(h);
       h.scrollIntoView({ behavior: 'smooth', block: 'start' });
       flashSection(h);
     }
@@ -192,11 +271,13 @@
       document.getElementById('item-media').value = '';
       editMedia = (it.media || []).slice();
       renderThumbs();
+      var addSec = document.querySelector('.admin-sec[data-sec="add"]');
+      if (addSec) setSecOpen(addSec, true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       say('Editing "' + it.name + '" - change anything, then Save piece.');
     }
     if (del) {
-      if (!confirm('Delete this piece for good?')) return;
+      if (!armDelete(e.target, 'item:' + del)) return;
       db.from('apparel_items').delete().eq('id', del).then(function (r) {
         if (r.error) say('Delete failed: ' + r.error.message);
         else { say('Piece deleted.'); loadItems(); }
@@ -275,6 +356,7 @@
   document.getElementById('look-rows').addEventListener('click', function (e) {
     var del = e.target.getAttribute('data-look-del');
     if (del === null) return;
+    if (!armDelete(e.target, 'look:' + del)) return;
     lookRows.splice(parseInt(del, 10), 1);
     renderLookRows();
   });
@@ -405,6 +487,7 @@
       });
     }
     if (clear !== null) {
+      if (!armDelete(e.target, 'tile:' + canonTileCat(clear))) return;
       delete tilePins[canonTileCat(clear)];
       renderTileRows();
       say(clear + ' tile is automatic again - now tap Save collection tiles.');
@@ -452,6 +535,7 @@
   document.getElementById('drop-rows').addEventListener('click', function (e) {
     var del = e.target.getAttribute('data-drop-del');
     if (del === null) return;
+    if (!armDelete(e.target, 'drop:' + del)) return;
     dropRows.splice(parseInt(del, 10), 1);
     renderDropRows();
   });
