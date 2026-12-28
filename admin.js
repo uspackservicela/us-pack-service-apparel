@@ -424,8 +424,8 @@
   // photo link | Caption. The editor seeds ONLY from the saved rows —
   // the closet starts empty on purpose: the owner stocks it with his
   // own designer pieces; while the closet is empty, the home page
-  // shows a 'Coming Soon' teaser in the section so it builds
-  // anticipation instead of disappearing.
+  // shows a simple centered 'Coming Soon' text block in the section
+  // so it builds anticipation instead of disappearing.
   var lookRows = [];
   function parseLookbook(text) {
     var rows = [];
@@ -503,13 +503,13 @@
   // Category | pin photo | base photo. Either photo may be empty and
   // old lines with only "Category | pin photo" still parse. On the
   // home page a pin wins; with no pin the base photo shows; with
-  // neither, the tile follows the newest piece in the category, then
-  // the house photo in TILE_IMG below.
+  // neither, the tile keeps its dedicated house photo in TILE_IMG
+  // below. Tiles never borrow a listing photo.
   var TILE_CATS = ['Fleece', 'Tees', 'Shorts', "Women's", 'Slides', 'Accessories'];
   var TILE_IMG = {
     'Fleece': 'img-sweats-set.webp',
     'Tees': 'img-parachute-tee.webp',
-    'Shorts': 'img-mesh-shorts.webp',
+    'Shorts': 'img-monogram-shorts-blue.webp',
     "Women's": 'img-womens-set.webp',
     'Slides': 'img-slides.webp',
     'Accessories': 'img-acc-sticker-pack.webp'
@@ -534,25 +534,10 @@
     });
     return { pins: pins, bases: bases };
   }
-  function newestTileCover(cat) {
-    var key = canonTileCat(cat);
-    var mine = (window._items || []).filter(function (i) {
-      return canonTileCat(i.category) === key;
-    }).sort(function (a, b) {
-      return String(b.created_at || '').localeCompare(String(a.created_at || ''));
-    });
-    for (var k = 0; k < mine.length; k++) {
-      var img = (mine[k].media || []).filter(function (m) { return m.t === 'img'; })[0];
-      if (img) return img.u;
-    }
-    return '';
-  }
   function effectiveTile(cat) {
     var key = canonTileCat(cat);
     if (tilePins[key]) return { u: tilePins[key], how: 'Pinned by you' };
     if (tileBases[key]) return { u: tileBases[key], how: 'Base photo set by you' };
-    var auto = newestTileCover(cat);
-    if (auto) return { u: auto, how: 'Automatic - newest piece' };
     return { u: TILE_IMG[key] || '', how: 'House photo' };
   }
   function renderTileRows() {
@@ -574,7 +559,7 @@
         '<label>Pin your own photo to this collection</label>' +
         '<input type="file" accept="image/*" data-tile-pin-file="' + esc(c) + '">' +
         '<button type="button" class="btn btn-line card-btn" data-tile-pin="' + esc(c) + '">Pin this photo</button>' +
-        (pinned ? '<button type="button" class="btn btn-danger card-btn" data-tile-clear="' + esc(c) + '">Clear pin — back to automatic</button>' : '') +
+        (pinned ? '<button type="button" class="btn btn-danger card-btn" data-tile-clear="' + esc(c) + '">Clear pin — back to base / house photo</button>' : '') +
         '<label>Base photo — shows when nothing is pinned (you don\'t need to type here; uploading a photo fills it in)</label>' +
         '<input type="text" data-tile-base="' + esc(c) + '" value="' + esc(base) + '" placeholder="House photo: ' + esc(TILE_IMG[key] || '') + '">' +
         '<input type="file" accept="image/*" data-tile-base-file="' + esc(c) + '">' +
@@ -620,7 +605,7 @@
       if (!armDelete(e.target, 'tile:' + canonTileCat(clear))) return;
       delete tilePins[canonTileCat(clear)];
       renderTileRows();
-      say(clear + ' tile is automatic again - now tap Save collection tiles.');
+      say(clear + ' pin cleared - now tap Save collection tiles.');
     }
     if (baseUp !== null) {
       var brow = e.target.closest('.tile-card');

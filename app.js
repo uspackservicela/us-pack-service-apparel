@@ -44,7 +44,7 @@
   var TILE_IMG = {
     'Fleece': 'img-sweats-set.webp',
     'Tees': 'img-parachute-tee.webp',
-    'Shorts': 'img-mesh-shorts.webp',
+    'Shorts': 'img-monogram-shorts-blue.webp',
     "Women's": 'img-womens-set.webp',
     'USPS Ladies': 'img-womens-set.webp',
     'Slides': 'img-slides.webp',
@@ -283,11 +283,13 @@
 
   // ---------- tiles ----------
   // Resolution order per category: (1) the owner's pinned photo,
-  // (2) the owner's base photo, (3) the photo of the newest piece in
-  // that category, (4) the house photo in TILE_IMG. Pins and bases
-  // live in tiles_text on the settings row as "Category | pin | base"
-  // lines (managed in the admin COLLECTION TILES section); older
-  // two-field lines ("Category | photo link") still read as a pin.
+  // (2) the owner's base photo, (3) the dedicated house photo in
+  // TILE_IMG. Tiles NEVER borrow a listing photo — each collection
+  // keeps its own artwork, so the tiles never duplicate the pieces
+  // in New Drops or the shop. Pins and bases live in tiles_text on
+  // the settings row as "Category | pin | base" lines (managed in
+  // the admin COLLECTION TILES section); older two-field lines
+  // ("Category | photo link") still read as a pin.
   var TILE_PINS = {};
   var TILE_BASES = {};
   function parseTiles(text) {
@@ -308,9 +310,6 @@
     var key = canonCat(c);
     if (TILE_PINS[key]) return TILE_PINS[key];
     if (TILE_BASES[key]) return TILE_BASES[key];
-    var covers = ITEMS.filter(function (i) { return canonCat(i.category) === key; })
-      .sort(byNewest).map(coverOf).filter(function (u) { return u; });
-    if (covers.length) return covers[0];
     return TILE_IMG[c] || TILE_IMG[key] || '';
   }
   function renderTiles() {
@@ -977,8 +976,10 @@
   // size, condition and price in the owner's own words. ONLY saved
   // rows render as pieces — there are no built-in closet pieces.
   // The section itself always shows: with zero saved rows the rail
-  // carries ghosted "Coming Soon" teaser cards instead, so the
-  // closet builds anticipation while the owner stocks it. Real
+  // space carries a simple centered "Coming Soon" text block — no
+  // cards, no artwork — so the closet builds anticipation while
+  // the owner stocks it. The first saved piece replaces it with
+  // the card rail. Real
   // photos sit in the shared 4/5 rail frame with object-fit: cover
   // (style.css) — framing only, the files are never touched — and
   // [data-look] still opens the full uncropped photo.
@@ -997,17 +998,16 @@
       '<img src="' + esc(r.u) + '" alt="" loading="lazy">' +
       (r.c ? '<div class="card-body"><div class="closet-cap">' + esc(r.c) + '</div></div>' : '') + '</div>';
   }
-  function closetTeaser() {
-    return '<div class="card closet-card closet-teaser">' +
-      '<div class="closet-ghost"><img src="logo.png" alt=""></div>' +
-      '<div class="card-body"><div class="closet-soon">Coming Soon</div>' +
-      '<div class="closet-soon-sub">The rotation opens soon.</div></div></div>';
+  function closetSoonBlock() {
+    return '<div class="closet-soon-block">' +
+      '<div class="closet-soon-title">Coming Soon</div>' +
+      '<div class="closet-soon-line">The rotation opens soon.</div></div>';
   }
   function renderCloset(text) {
     var rows = parseLookbook(text);
     document.getElementById('closet-row').innerHTML = rows.length ?
       rows.map(closetCard).join('') :
-      closetTeaser() + closetTeaser() + closetTeaser();
+      closetSoonBlock();
     document.getElementById('closet').classList.remove('hidden');
   }
 

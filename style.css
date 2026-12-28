@@ -227,15 +227,12 @@ a{color:var(--ink)}
    from the shared rail rule) crops them with cover - the photo file
    itself is never touched */
 .rail .card.closet-card img{object-fit:cover;object-position:center;filter:none}
-/* empty-closet teaser cards: ghosted house mark on the surface tone */
-.closet-ghost{aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;
-  background:var(--paper2)}
-.rail .card .closet-ghost img{width:52%;aspect-ratio:auto;object-fit:contain;
-  filter:none;opacity:.16}
-.closet-teaser{cursor:default}
-.closet-soon{font-weight:900;font-size:14px;text-transform:uppercase;letter-spacing:.04em}
-.closet-soon-sub{font-size:11px;font-weight:700;letter-spacing:.15em;
-  text-transform:uppercase;color:var(--ink2);margin-top:3px}
+/* empty closet: no cards - a centered coming-soon text block in the
+   space where the rail will live */
+.closet-soon-block{flex:0 0 100%;text-align:center;padding:30px 16px 22px}
+.closet-soon-title{font-family:var(--slab);font-weight:400;text-transform:uppercase;
+  letter-spacing:.05em;font-size:clamp(22px,4vw,34px)}
+.closet-soon-line{color:var(--ink2);font-size:16px;line-height:1.5;margin-top:6px}
 
 /* drop calendar */
 .cal-box{background:#fff;border:2px solid var(--line);max-width:640px;margin:0 auto;padding:18px 16px 14px}

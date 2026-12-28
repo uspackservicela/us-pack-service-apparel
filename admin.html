@@ -7,9 +7,9 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="admin-icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Apparel Admin">
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=26">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=25"></script>
+<script src="config.js?v=26"></script>
 </head>
 <body>
 <div class="admin-wrap">
@@ -122,7 +122,7 @@
     <h2 class="sec-toggle" tabindex="0" role="button" aria-expanded="false">Sossa's Closet</h2>
     <div class="sec-body">
     <div class="panel">
-      <p class="note" style="margin-top:0">Your designer rotation. Add a photo and a caption with the size, condition and price — e.g. 'Moncler Maya — Size 2 — Worn, mint — $450 — DM to claim'. Pieces show in a sliding row on the home page. While the closet is empty, the page shows a 'Coming Soon' teaser so people know it's coming.</p>
+      <p class="note" style="margin-top:0">Your designer rotation. Add a photo and a caption with the size, condition and price — e.g. 'Moncler Maya — Size 2 — Worn, mint — $450 — DM to claim'. Pieces show in a sliding row on the home page. While the closet is empty, the page shows a simple centered 'Coming Soon' note so people know it's coming.</p>
       <div id="look-rows"></div>
       <button class="btn btn-line btn-small" id="look-add" style="margin-top:10px">Add a photo row</button>
       <label>Upload a photo</label>
@@ -138,7 +138,7 @@
     <h2 class="sec-toggle" id="sec-tiles" tabindex="0" role="button" aria-expanded="false">Collection tiles</h2>
     <div class="sec-body">
     <div class="panel">
-      <p class="note" style="margin-top:0">The six collection photos on the home page. PIN: pin your own photo to a collection and it stays on the tile until you clear it. BASE PHOTO: set a base photo and it shows whenever nothing is pinned - it takes the place of the built-in house photo. With neither set, the tile follows your newest piece in that collection automatically.</p>
+      <p class="note" style="margin-top:0">The six collection photos on the home page. Each tile has its own house artwork, and tiles never borrow photos from your listings - a tile only changes when you set one yourself. PIN: pin your own photo to a collection and it stays on the tile until you clear it. BASE PHOTO: set a base photo and it shows whenever nothing is pinned, in place of the house artwork.</p>
       <div id="tile-rows"></div>
       <button class="btn btn-dark" id="tiles-save" style="margin-top:14px">Save collection tiles</button>
     </div>
@@ -181,6 +181,6 @@
     </div>
   </div>
 </div>
-<script src="admin.js?v=25"></script>
+<script src="admin.js?v=26"></script>
 </body>
 </html>
