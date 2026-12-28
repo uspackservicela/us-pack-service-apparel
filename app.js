@@ -246,10 +246,33 @@
   });
 
   // ---------- tiles ----------
+  // Resolution order per category: (1) the owner's pinned thumbnail
+  // (tiles_text on the settings row, "Category | photo link" lines,
+  // managed in the admin COLLECTION TILES section), (2) the photo of
+  // the newest piece in that category, (3) the house photo in TILE_IMG.
+  var TILE_PINS = {};
+  function parseTiles(text) {
+    TILE_PINS = {};
+    String(text || '').split('\n').forEach(function (line) {
+      var i = line.indexOf('|');
+      if (i === -1) return;
+      var c = line.slice(0, i).trim();
+      var u = line.slice(i + 1).trim();
+      if (c && u) TILE_PINS[canonCat(c)] = u;
+    });
+  }
+  function tileImgFor(c) {
+    var key = canonCat(c);
+    if (TILE_PINS[key]) return TILE_PINS[key];
+    var covers = ITEMS.filter(function (i) { return canonCat(i.category) === key; })
+      .sort(byNewest).map(coverOf).filter(function (u) { return u; });
+    if (covers.length) return covers[0];
+    return TILE_IMG[c] || TILE_IMG[key] || '';
+  }
   function renderTiles() {
     document.getElementById('tiles').innerHTML = CATS.map(function (c) {
-      var img = TILE_IMG[c] || TILE_IMG[canonCat(c)];
-      var pic = img ? '<img src="' + img + '" alt="' + esc(c) + ' collection" loading="lazy">'
+      var img = tileImgFor(c);
+      var pic = img ? '<img src="' + esc(img) + '" alt="' + esc(c) + ' collection" loading="lazy">'
                      : '<img src="logo.png" alt="" class="tile-logo">';
       return '<button class="tile" data-cat="' + esc(c) + '">' +
         pic + '<span>' + esc(c) + '</span></button>';
@@ -609,6 +632,120 @@
     if (lbScale > 1) lbReset(); else { lbScale = 2.2; lbApply(); }
   });
 
+  // ---------- install sheet ("Get the app") ----------
+  // Shows once per phone: a dismissal is stamped and the sheet stays
+  // away for 30 days. Once the app is installed (standalone display
+  // mode, navigator.standalone, or the appinstalled event) it never
+  // shows again. Timing: on the second visit it comes up right away;
+  // on a first visit it waits about 12 seconds - and only ever on
+  // the home view, never over the cart, a piece, or the zoom.
+  var INSTALL_STAMP = 'usps-apparel-install-dismissed';
+  var INSTALL_DONE = 'usps-apparel-installed';
+  var VISITS_KEY = 'usps-apparel-visits';
+  var deferredPrompt = null;
+  var installShown = false;
+  var installAttempts = 0;
+  function isInstalled() {
+    try {
+      if (localStorage.getItem(INSTALL_DONE) === '1') return true;
+    } catch (e) {}
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true;
+  }
+  function installDismissedRecently() {
+    try {
+      var t = parseInt(localStorage.getItem(INSTALL_STAMP) || '0', 10);
+      return !!t && (Date.now() - t) < 30 * 24 * 3600 * 1000;
+    } catch (e) { return false; }
+  }
+  function stampInstallDismissed() {
+    try { localStorage.setItem(INSTALL_STAMP, String(Date.now())); } catch (e) {}
+  }
+  function stampInstalled() {
+    try { localStorage.setItem(INSTALL_DONE, '1'); } catch (e) {}
+  }
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+  });
+  window.addEventListener('appinstalled', function () {
+    stampInstalled();
+    closeInstall();
+  });
+  function showInstall() {
+    var sheet = document.getElementById('install-sheet');
+    document.getElementById('install-backdrop').classList.remove('hidden');
+    sheet.classList.remove('hidden');
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { sheet.classList.add('open'); });
+    });
+  }
+  function closeInstall() {
+    var sheet = document.getElementById('install-sheet');
+    if (!sheet || sheet.classList.contains('hidden')) return;
+    sheet.classList.remove('open');
+    document.getElementById('install-backdrop').classList.add('hidden');
+    setTimeout(function () { sheet.classList.add('hidden'); }, 320);
+  }
+  function maybeShowInstall() {
+    if (installShown || isInstalled() || installDismissedRecently()) return;
+    var blocked = currentRoute() !== 'home' ||
+      !document.getElementById('modal').classList.contains('hidden') ||
+      !document.getElementById('lightbox').classList.contains('hidden') ||
+      drawer.classList.contains('open') || cartDrawer.classList.contains('open');
+    if (blocked) {
+      installAttempts++;
+      if (installAttempts <= 3) setTimeout(maybeShowInstall, 8000);
+      return;
+    }
+    installShown = true;
+    showInstall();
+  }
+  var visitCount = 0;
+  try {
+    visitCount = parseInt(localStorage.getItem(VISITS_KEY) || '0', 10) + 1;
+    localStorage.setItem(VISITS_KEY, String(visitCount));
+  } catch (e) {}
+  if (!isInstalled() && !installDismissedRecently()) {
+    if (visitCount >= 2) setTimeout(maybeShowInstall, 1500);
+    else setTimeout(maybeShowInstall, 12000);
+  }
+  document.getElementById('install-go').addEventListener('click', function () {
+    if (deferredPrompt) {
+      var dp = deferredPrompt;
+      deferredPrompt = null;
+      dp.prompt();
+      dp.userChoice.then(function (choice) {
+        if (choice && choice.outcome === 'accepted') stampInstalled();
+        else stampInstallDismissed();
+        closeInstall();
+      });
+    } else {
+      // iOS (and any browser with no install prompt): two-step how-to.
+      document.getElementById('install-main').classList.add('hidden');
+      document.getElementById('install-steps').classList.remove('hidden');
+    }
+  });
+  document.getElementById('install-notnow').addEventListener('click', function () {
+    stampInstallDismissed();
+    closeInstall();
+  });
+  document.getElementById('install-done').addEventListener('click', function () {
+    stampInstallDismissed();
+    closeInstall();
+  });
+  document.getElementById('install-backdrop').addEventListener('click', function () {
+    stampInstallDismissed();
+    closeInstall();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && installShown &&
+        !document.getElementById('install-sheet').classList.contains('hidden')) {
+      stampInstallDismissed();
+      closeInstall();
+    }
+  });
+
   // ---------- drop calendar ----------
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'];
@@ -775,6 +912,8 @@
       if (r.data.announcement) setMarquee(r.data.announcement);
       if (r.data.about_text) document.getElementById('about-text').textContent = r.data.about_text;
       renderLookbook(r.data.lookbook_text);
+      parseTiles(r.data.tiles_text);
+      renderTiles();
       parseDrops(r.data.drops_text);
       renderCalendar();
       if (r.data.instagram) {
@@ -793,5 +932,6 @@
     ITEMS = r.data || [];
     renderGrid();
     renderRails();
+    renderTiles();
   });
 })();

@@ -292,6 +292,39 @@
   <p class="lb-hint">Pinch or double-tap to zoom</p>
 </div>
 
+<div class="install-backdrop hidden" id="install-backdrop"></div>
+<div class="install-sheet hidden" id="install-sheet" role="dialog" aria-label="Get the app">
+  <div id="install-main">
+    <img class="install-icon" src="icon-192.png" alt="">
+    <h3 class="install-title">Get the USPS Apparel app</h3>
+    <p class="install-sub">Add it to your Home Screen - free, takes 10 seconds.</p>
+    <div class="install-rows">
+      <div class="install-row">
+        <span class="install-ic"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></span>
+        <span><strong>Drops, first</strong><small>New pieces and the drop calendar, one tap away.</small></span>
+      </div>
+      <div class="install-row">
+        <span class="install-ic"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.2 7.5h13.6l-1.1 12a2 2 0 0 1-2 1.8H8.3a2 2 0 0 1-2-1.8l-1.1-12z"/><path d="M8.5 10V6.3a3.5 3.5 0 0 1 7 0V10"/></svg></span>
+        <span><strong>Your cart stays</strong><small>Your bag is saved on this phone, right where you left it.</small></span>
+      </div>
+      <div class="install-row">
+        <span class="install-ic"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4"/></svg></span>
+        <span><strong>Opens like an app</strong><small>Full screen, one tap from your Home Screen.</small></span>
+      </div>
+    </div>
+    <button class="btn btn-dark install-btn" id="install-go">Add to Home Screen</button>
+    <button class="install-notnow" id="install-notnow">Not now</button>
+  </div>
+  <div class="hidden" id="install-steps">
+    <h3 class="install-title">Two quick taps</h3>
+    <ol class="install-ol">
+      <li>Tap the <strong>Share</strong> icon in your browser bar.</li>
+      <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+    </ol>
+    <button class="btn btn-dark install-btn" id="install-done">Done</button>
+  </div>
+</div>
+
 <script src="app.js"></script>
 </body>
 </html>

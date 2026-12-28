@@ -405,6 +405,37 @@ button.cal-cell:hover{background:var(--paper2)}
 .panel .edit-row input[type="date"]{flex:0 1 168px}
 .edit-thumb{width:46px;height:46px;object-fit:cover;border:2px solid var(--line);
   background:var(--paper2);flex:0 0 46px}
+/* install sheet ("Get the app") */
+.install-backdrop{position:fixed;inset:0;background:rgba(10,9,7,.6);z-index:84}
+.install-sheet{position:fixed;left:0;right:0;bottom:0;z-index:85;background:var(--paper);
+  border-top:4px solid var(--orange);padding:22px 20px calc(18px + env(safe-area-inset-bottom));
+  width:100%;max-width:560px;margin:0 auto;transform:translateY(105%);transition:transform .3s ease;
+  max-height:92vh;overflow-y:auto;box-shadow:0 -14px 34px rgba(20,18,16,.35)}
+.install-sheet.open{transform:translateY(0)}
+.install-icon{width:64px;height:64px;border-radius:14px;margin:0 auto 10px;
+  box-shadow:0 8px 18px rgba(20,18,16,.3)}
+.install-title{font-family:var(--slab);font-weight:400;text-transform:uppercase;text-align:center;
+  font-size:clamp(21px,5.4vw,28px);letter-spacing:.02em;line-height:1.15}
+.install-sub{text-align:center;color:var(--ink2);font-size:15px;line-height:1.5;margin-top:7px}
+.install-rows{margin:18px 0;display:flex;flex-direction:column;gap:10px}
+.install-row{display:flex;gap:12px;align-items:center;background:#fff;border:2px solid var(--line);padding:12px 14px}
+.install-ic{flex:0 0 40px;width:40px;height:40px;border-radius:50%;background:var(--ink);
+  color:var(--orange2);display:flex;align-items:center;justify-content:center}
+.install-row strong{display:block;font-weight:900;text-transform:uppercase;font-size:14px;letter-spacing:.04em}
+.install-row small{display:block;color:var(--ink2);font-size:13px;line-height:1.45;margin-top:2px}
+.install-btn{width:100%;text-align:center;box-sizing:border-box}
+.install-notnow{display:block;margin:10px auto 0;background:transparent;border:0;color:var(--ink2);
+  font-family:var(--sans);font-weight:800;font-size:13px;letter-spacing:.08em;text-transform:uppercase;
+  cursor:pointer;padding:8px 12px}
+.install-notnow:hover{color:var(--ink)}
+.install-ol{margin:16px 0 18px;padding-left:24px;line-height:1.65;font-size:15.5px}
+.install-ol li{margin-bottom:6px}
+
+/* admin: collection tile rows */
+.tile-meta{flex:1 1 130px;min-width:120px;font-family:Arial,Helvetica,sans-serif;font-size:14px}
+.panel .tile-row{flex-wrap:wrap}
+.panel .tile-row input[type="file"]{flex:1 1 170px}
+
 .thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
 .thumb{position:relative;width:74px;height:74px;border:2px solid var(--line);background:var(--paper2)}
 .thumb img,.thumb video{width:100%;height:100%;object-fit:cover}

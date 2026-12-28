@@ -145,6 +145,7 @@
           '<span><button class="btn btn-small btn-line" data-edit="' + i.id + '">Edit</button> ' +
           '<button class="btn btn-small btn-danger" data-del="' + i.id + '">Delete</button></span></div>';
       }).join('') || '<p class="note">No pieces yet - add your first one above.</p>';
+      renderTileRows();
     });
   }
   document.getElementById('items-list').addEventListener('click', function (e) {
@@ -276,6 +277,109 @@
     });
   });
 
+  // ---------- collection tiles ----------
+  // Stored as tiles_text on the settings row, one pin per line:
+  // Category | photo link. A pinned photo wins on the home page;
+  // with no pin the tile follows the newest piece in the category,
+  // then the house photo in TILE_IMG below.
+  var TILE_CATS = ['Fleece', 'Tees', 'Shorts', "Women's", 'Slides', 'Accessories'];
+  var TILE_IMG = {
+    'Fleece': 'img-sweats-set.webp',
+    'Tees': 'img-parachute-tee.webp',
+    'Shorts': 'img-mesh-shorts.webp',
+    "Women's": 'img-womens-set.webp',
+    'Slides': 'img-slides.webp',
+    'Accessories': 'img-monogram-shorts.webp'
+  };
+  var tilePins = {};
+  function canonTileCat(c) {
+    return (c === "Women's" || c === 'USPS Ladies') ? "Women's" : c;
+  }
+  function parseTilePins(text) {
+    var pins = {};
+    String(text || '').split('\n').forEach(function (line) {
+      var i = line.indexOf('|');
+      if (i === -1) return;
+      var c = line.slice(0, i).trim();
+      var u = line.slice(i + 1).trim();
+      if (c && u) pins[canonTileCat(c)] = u;
+    });
+    return pins;
+  }
+  function newestTileCover(cat) {
+    var key = canonTileCat(cat);
+    var mine = (window._items || []).filter(function (i) {
+      return canonTileCat(i.category) === key;
+    }).sort(function (a, b) {
+      return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+    });
+    for (var k = 0; k < mine.length; k++) {
+      var img = (mine[k].media || []).filter(function (m) { return m.t === 'img'; })[0];
+      if (img) return img.u;
+    }
+    return '';
+  }
+  function effectiveTile(cat) {
+    var key = canonTileCat(cat);
+    if (tilePins[key]) return { u: tilePins[key], how: 'Pinned by you' };
+    var auto = newestTileCover(cat);
+    if (auto) return { u: auto, how: 'Automatic - newest piece' };
+    return { u: TILE_IMG[key] || '', how: 'House photo' };
+  }
+  function renderTileRows() {
+    var box = document.getElementById('tile-rows');
+    if (!box) return;
+    box.innerHTML = TILE_CATS.map(function (c) {
+      var eff = effectiveTile(c);
+      var pinned = !!tilePins[canonTileCat(c)];
+      return '<div class="edit-row tile-row">' +
+        '<img class="edit-thumb" src="' + esc(eff.u) + '" alt="">' +
+        '<span class="tile-meta"><strong>' + esc(c) + '</strong><br>' +
+        '<span class="note">' + eff.how + '</span></span>' +
+        '<input type="file" accept="image/*">' +
+        '<button type="button" class="btn btn-small btn-line" data-tile-pin="' + esc(c) + '">Pin photo</button>' +
+        (pinned ? '<button type="button" class="btn btn-small btn-danger" data-tile-clear="' + esc(c) + '">Clear</button>' : '') +
+        '</div>';
+    }).join('');
+  }
+  document.getElementById('tile-rows').addEventListener('click', function (e) {
+    var pin = e.target.getAttribute('data-tile-pin');
+    var clear = e.target.getAttribute('data-tile-clear');
+    if (pin !== null) {
+      var row = e.target.closest('.tile-row');
+      var input = row ? row.querySelector('input[type="file"]') : null;
+      if (!input || !input.files || !input.files.length) {
+        say('Pick a photo for ' + pin + ' first, then tap Pin photo.');
+        return;
+      }
+      var f = input.files[0];
+      var btn = e.target;
+      btn.disabled = true;
+      say('Uploading tile photo...');
+      var ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
+      var path = 'tiles/' + Date.now() + '.' + ext;
+      db.storage.from('apparel-photos').upload(path, f).then(function (r) {
+        btn.disabled = false;
+        if (r.error) { say('Upload failed: ' + r.error.message); return; }
+        tilePins[canonTileCat(pin)] = db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl;
+        renderTileRows();
+        say('Photo pinned to ' + pin + ' - now tap Save collection tiles.');
+      });
+    }
+    if (clear !== null) {
+      delete tilePins[canonTileCat(clear)];
+      renderTileRows();
+      say(clear + ' tile is automatic again - now tap Save collection tiles.');
+    }
+  });
+  document.getElementById('tiles-save').addEventListener('click', function () {
+    var lines = TILE_CATS.filter(function (c) { return tilePins[canonTileCat(c)]; })
+      .map(function (c) { return c + ' | ' + tilePins[canonTileCat(c)]; });
+    db.from('apparel_settings').update({ tiles_text: lines.join('\n') }).eq('id', 1).then(function (r) {
+      say(r.error ? 'Save failed: ' + r.error.message : 'Collection tiles saved - the home page uses the new photos.');
+    });
+  });
+
   // ---------- drop calendar editor ----------
   // Saved back into drops_text (YYYY-MM-DD | Label per line), the exact
   // format the public calendar already reads - no site change needed.
@@ -336,6 +440,8 @@
       lookRows = parseLookbook(r.data.lookbook_text);
       if (!lookRows.length) lookRows = LOOK_DEFAULTS.slice();
       renderLookRows();
+      tilePins = parseTilePins(r.data.tiles_text);
+      renderTileRows();
     });
   }
   document.getElementById('settings-save').addEventListener('click', function () {
