@@ -941,6 +941,23 @@
     }).join('');
   }
 
+  // ---------- hero photo (owner-managed in the admin) ----------
+  // hero_text is one line: photo link | Caption. When it names a
+  // photo, that photo and caption replace the built-in hero figure
+  // at the top of the home page; when it is empty (or the column
+  // does not exist yet) the built-in figure stays as it is.
+  function renderHero(text) {
+    var line = String(text || '').split('\n')[0];
+    var i = line.indexOf('|');
+    var u = (i === -1 ? line : line.slice(0, i)).trim();
+    var c = i === -1 ? '' : line.slice(i + 1).trim();
+    if (!u) return;
+    var img = document.getElementById('hero-img-el');
+    if (img) { img.src = u; if (c) img.alt = c; }
+    var cap = document.getElementById('hero-cap-el');
+    if (cap && c) cap.textContent = c;
+  }
+
   // ---------- load ----------
   renderDrawerCats();
   renderTiles();
@@ -955,6 +972,7 @@
     if (r.data) {
       if (r.data.announcement) setMarquee(r.data.announcement);
       if (r.data.about_text) document.getElementById('about-text').textContent = r.data.about_text;
+      renderHero(r.data.hero_text);
       renderLookbook(r.data.lookbook_text);
       parseTiles(r.data.tiles_text);
       renderTiles();

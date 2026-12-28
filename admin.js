@@ -452,6 +452,79 @@
     });
   }
 
+  // ---------- hero photo ----------
+  // Stored as hero_text on the settings row, a single line:
+  // photo link | Caption. It is the big photo at the top of the
+  // home page. The default below is the photo the site ships with;
+  // it shows in this editor until the first Save hero photo, and
+  // clearing the photo + saving brings the built-in one back.
+  var HERO_DEFAULT = { u: 'img-hoodie.webp', c: 'The back-print hoodie - USPS by Sossa' };
+  var heroRow = { u: HERO_DEFAULT.u, c: HERO_DEFAULT.c };
+  function parseHero(text) {
+    var line = String(text || '').split('\n')[0];
+    var i = line.indexOf('|');
+    var u = (i === -1 ? line : line.slice(0, i)).trim();
+    var c = i === -1 ? '' : line.slice(i + 1).trim();
+    return { u: u, c: c };
+  }
+  function renderHeroCard() {
+    var thumb = heroRow.u
+      ? '<a class="card-thumb" href="' + esc(heroRow.u) + '" target="_blank" rel="noopener">' +
+        '<img class="edit-thumb-lg" src="' + esc(heroRow.u) + '" alt=""></a>'
+      : '<div class="edit-thumb-lg thumb-empty">Built-in photo</div>';
+    document.getElementById('hero-card').innerHTML =
+      '<div class="edit-card look-card">' + thumb +
+      '<div class="card-fields">' +
+      '<label>Photo link — you don\'t need to type here; uploading a photo fills it in</label>' +
+      '<input type="text" id="hero-url" value="' + esc(heroRow.u) + '" placeholder="Photo link (or upload below)">' +
+      '<label>Caption</label>' +
+      '<input type="text" id="hero-cap" value="' + esc(heroRow.c) + '" placeholder="Caption">' +
+      '<button type="button" class="btn btn-line card-btn" id="hero-clear">Clear — back to the built-in photo</button>' +
+      '</div></div>';
+  }
+  document.getElementById('hero-card').addEventListener('input', function (e) {
+    if (e.target.id === 'hero-url') heroRow.u = e.target.value;
+    if (e.target.id === 'hero-cap') heroRow.c = e.target.value;
+  });
+  document.getElementById('hero-card').addEventListener('change', function (e) {
+    if (e.target.id === 'hero-url') renderHeroCard();
+  });
+  document.getElementById('hero-card').addEventListener('click', function (e) {
+    if (e.target.id !== 'hero-clear') return;
+    heroRow = { u: '', c: '' };
+    renderHeroCard();
+    say('Hero photo cleared — tap Save hero photo and the built-in hoodie photo comes back.');
+  });
+  document.getElementById('hero-upload-btn').addEventListener('click', function () {
+    var picked = document.getElementById('hero-upload').files;
+    if (!picked || !picked.length) { say('Pick a photo first, then tap Upload + use this photo.'); return; }
+    var f = picked[0];
+    var btn = this;
+    btn.disabled = true;
+    say('Uploading photo...');
+    var ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
+    var path = 'hero/' + Date.now() + '.' + ext;
+    db.storage.from('apparel-photos').upload(path, f).then(function (r) {
+      btn.disabled = false;
+      if (r.error) { say('Upload failed: ' + r.error.message); return; }
+      heroRow.u = db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl;
+      renderHeroCard();
+      document.getElementById('hero-upload').value = '';
+      say('Photo uploaded — set the caption, then Save hero photo.');
+    });
+  });
+  document.getElementById('hero-save').addEventListener('click', function () {
+    var u = heroRow.u.trim(), c = heroRow.c.trim();
+    var line = u ? (u + (c ? ' | ' + c : '')) : '';
+    db.from('apparel_settings').update({ hero_text: line }).eq('id', 1).then(function (r) {
+      if (r.error) {
+        say('Save failed: ' + r.error.message + ' (If this mentions hero_text, run the one-time add-hero paste first, then save again.)');
+        return;
+      }
+      say(line ? 'Hero photo saved — the home page shows the new photo.' : 'Hero saved — the built-in hoodie photo is back on the home page.');
+    });
+  });
+
   // ---------- lookbook ----------
   // Stored as lookbook_text on the settings row, one photo per line:
   // photo link | Caption. The four below are what the site ships with;
@@ -764,6 +837,9 @@
       lookRows = parseLookbook(r.data.lookbook_text);
       if (!lookRows.length) lookRows = LOOK_DEFAULTS.slice();
       renderLookRows();
+      var hp = parseHero(r.data.hero_text);
+      heroRow = hp.u ? hp : { u: HERO_DEFAULT.u, c: HERO_DEFAULT.c };
+      renderHeroCard();
       var tt = parseTileText(r.data.tiles_text);
       tilePins = tt.pins;
       tileBases = tt.bases;
