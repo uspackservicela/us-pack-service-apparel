@@ -613,7 +613,7 @@
       if (it) openModal(it);
     }
   });
-  // Lookbook figures + mockup teaser cards open the zoom lightbox.
+  // Closet cards + mockup teaser cards open the zoom lightbox.
   document.addEventListener('click', function (e) {
     var f = e.target.closest('[data-look]');
     if (f) openLightbox(f.getAttribute('data-look'));
@@ -940,7 +940,7 @@
 
   // ---------- hash router ----------
   // #/ = home, #/shop, #/about, #/faq, #/contact are views.
-  // Plain home anchors (#new, #lookbook, #collections, #calendar,
+  // Plain home anchors (#new, #closet, #collections, #calendar,
   // #stay-updated, #top) show home and scroll to the section.
   var ROUTES = { shop: 'view-shop', about: 'view-about', faq: 'view-faq', contact: 'view-contact' };
   function currentRoute() {
@@ -971,12 +971,15 @@
   }
   window.addEventListener('hashchange', applyRoute);
 
-  // ---------- lookbook (owner-managed in the admin) ----------
-  // lookbook_text lines: photo link | Caption. When the setting has
-  // entries, they replace the built-in figures; when it is empty the
-  // figures in the page stay as they are. Tap-to-zoom is the same
-  // [data-look] handler the built-in figures use.
-  function renderLookbook(text) {
+  // ---------- sossa's closet (owner-managed in the admin) ----------
+  // The closet reuses the lookbook_text settings value: one piece per
+  // line, photo link | Caption, where the caption carries the name,
+  // size, condition and price in the owner's own words. ONLY saved
+  // rows render — there are no built-in closet pieces — and with
+  // zero saved rows the whole section stays hidden, the same way
+  // New Drops folds away. Cards reuse the rail mechanics and the
+  // [data-look] tap-to-zoom handler.
+  function parseLookbook(text) {
     var rows = [];
     String(text || '').split('\n').forEach(function (line) {
       var i = line.indexOf('|');
@@ -984,11 +987,19 @@
       var c = i === -1 ? '' : line.slice(i + 1).trim();
       if (u) rows.push({ u: u, c: c });
     });
-    if (!rows.length) return;
-    document.getElementById('look-row').innerHTML = rows.map(function (r) {
-      return '<figure data-look="' + esc(r.u) + '"><img src="' + esc(r.u) + '" alt="' + esc(r.c) + '" loading="lazy">' +
-        (r.c ? '<figcaption>' + esc(r.c) + '</figcaption>' : '') + '</figure>';
-    }).join('');
+    return rows;
+  }
+  function closetCard(r) {
+    return '<div class="card closet-card" data-look="' + esc(r.u) + '">' +
+      '<img src="' + esc(r.u) + '" alt="" loading="lazy">' +
+      (r.c ? '<div class="card-body"><div class="closet-cap">' + esc(r.c) + '</div></div>' : '') + '</div>';
+  }
+  function renderCloset(text) {
+    var rows = parseLookbook(text);
+    var sec = document.getElementById('closet');
+    if (!rows.length) { sec.classList.add('hidden'); return; }
+    document.getElementById('closet-row').innerHTML = rows.map(closetCard).join('');
+    sec.classList.remove('hidden');
   }
 
   // ---------- hero photo (owner-managed in the admin) ----------
@@ -1023,7 +1034,7 @@
       if (r.data.announcement) setMarquee(r.data.announcement);
       if (r.data.about_text) document.getElementById('about-text').textContent = r.data.about_text;
       renderHero(r.data.hero_text);
-      renderLookbook(r.data.lookbook_text);
+      renderCloset(r.data.lookbook_text);
       parseContent(r.data.content_text);
       renderRails();
       parseTiles(r.data.tiles_text);

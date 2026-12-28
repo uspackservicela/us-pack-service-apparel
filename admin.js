@@ -419,16 +419,12 @@
     });
   });
 
-  // ---------- lookbook ----------
-  // Stored as lookbook_text on the settings row, one photo per line:
-  // photo link | Caption. The four below are what the site ships with;
-  // they only show in this editor until the first Save lookbook.
-  var LOOK_DEFAULTS = [
-    { u: 'img-parachute-tee.webp', c: 'Parachute Tee' },
-    { u: 'img-sweats-set.webp', c: 'Sweats Set' },
-    { u: 'img-fleece-shorts.webp', c: 'Fleece Shorts' },
-    { u: 'img-monogram-shorts.webp', c: 'Monogram Shorts' }
-  ];
+  // ---------- sossa's closet ----------
+  // Stored as lookbook_text on the settings row, one piece per line:
+  // photo link | Caption. The editor seeds ONLY from the saved rows —
+  // the closet starts empty on purpose: the owner stocks it with his
+  // own designer pieces, and an empty closet keeps the whole section
+  // hidden on the home page.
   var lookRows = [];
   function parseLookbook(text) {
     var rows = [];
@@ -454,7 +450,7 @@
         '<input type="text" data-look-cap="' + i + '" value="' + esc(r.c) + '" placeholder="Caption">' +
         '<button type="button" class="btn btn-danger card-btn" data-look-del="' + i + '">Delete this photo</button>' +
         '</div></div>';
-    }).join('') || '<p class="note">No lookbook photos yet - add a row or upload a photo.</p>';
+    }).join('') || '<p class="note">No closet pieces yet - add a row or upload a photo.</p>';
   }
   document.getElementById('look-rows').addEventListener('input', function (e) {
     var ui = e.target.getAttribute('data-look-url');
@@ -489,7 +485,7 @@
       lookRows.push({ u: url, c: '' });
       renderLookRows();
       document.getElementById('look-upload').value = '';
-      say('Photo uploaded and added to the lookbook list - give it a caption, then Save lookbook.');
+      say('Photo uploaded and added to the closet list - give it a caption, then Save closet.');
     });
   });
   document.getElementById('look-save').addEventListener('click', function () {
@@ -497,7 +493,7 @@
       return r.u.trim() + (r.c.trim() ? ' | ' + r.c.trim() : '');
     });
     db.from('apparel_settings').update({ lookbook_text: lines.join('\n') }).eq('id', 1).then(function (r) {
-      say(r.error ? 'Save failed: ' + r.error.message : 'Lookbook saved - the home page shows the new photos.');
+      say(r.error ? 'Save failed: ' + r.error.message : 'Closet saved - the home page shows the new pieces.');
     });
   });
 
@@ -983,7 +979,6 @@
       dropRows = parseDropRows(r.data.drops_text);
       renderDropRows();
       lookRows = parseLookbook(r.data.lookbook_text);
-      if (!lookRows.length) lookRows = LOOK_DEFAULTS.slice();
       renderLookRows();
       var hp = parseHero(r.data.hero_text);
       heroRow = hp.u ? hp : { u: HERO_DEFAULT.u, c: HERO_DEFAULT.c };
