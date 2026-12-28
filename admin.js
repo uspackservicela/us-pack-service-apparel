@@ -323,29 +323,46 @@
   });
 
   // ---------- house pieces (built into the site) ----------
-  // The accessories below are built into the site itself: they mirror
-  // ACC_MOCKUPS + ACC_MOCKUPS_EXTRA in app.js, the teaser cards the
-  // home page Accessories rail shows until real Accessories pieces
-  // exist. They were never database rows, so they never appeared in
+  // The garments and accessories below are built into the site
+  // itself. The accessories mirror ACC_MOCKUPS + ACC_MOCKUPS_EXTRA
+  // in app.js, the teaser cards the home page Accessories rail shows
+  // until real Accessories pieces exist. The garments (the Panda
+  // Hoodie, the tees, the shorts, the sets, the slides) never existed
+  // as pieces at all - they only appear as lookbook photos and
+  // collection tile photos, so there was nowhere to price or size
+  // them. None of them were database rows, so they never appeared in
   // Your pieces and their photos could not be changed here. Bringing
   // them in inserts each one as a real apparel_items row (photo = its
-  // built-in photo file, as a one-photo media list), after which it
+  // built-in photo file, as a one-photo media list, sizes filled in
+  // for the garments, price left empty for the owner), after which it
   // edits and deletes like any other piece. The storefront never
-  // shows a piece twice: the shop grid reads the database only, and
-  // the Accessories rail switches to the real pieces the moment any
-  // exist, so the built-in cards step aside. Running the import again
-  // is safe - any name already in Your pieces is skipped.
+  // shows a piece twice: the shop grid reads the database only, the
+  // Accessories rail switches to the real pieces the moment any
+  // exist, and the lookbook rows are separate content that stays as
+  // it is. Running the import again is safe - any name already in
+  // Your pieces is skipped.
+  // Categories use the site's own names: the hoodie and the sweats
+  // set live in Fleece (there is no Hoodies or Sets category), the
+  // rest match the category names used by the tiles and the shop.
   var HOUSE_PIECES = [
-    { img: 'img-acc-beanie.webp', name: 'Beanie' },
-    { img: 'img-acc-trucker-cap.webp', name: 'Trucker Cap' },
-    { img: 'img-acc-socks.webp', name: 'Crew Socks' },
-    { img: 'img-acc-duffel.webp', name: 'Duffel Bag' },
-    { img: 'img-acc-keychain-set.webp', name: 'Keychain Set' },
-    { img: 'img-acc-sticker-pack.webp', name: 'Sticker Pack' },
-    { img: 'img-acc-phonecase.webp', name: 'Phone Case' },
-    { img: 'img-acc-plush.webp', name: 'Plush Panda Charm' },
-    { img: 'img-acc-tote.webp', name: 'Tote Bag' },
-    { img: 'img-acc-freshener.webp', name: 'Badge Air Freshener' }
+    { img: 'img-hoodie.webp', name: 'Panda Hoodie', cat: 'Fleece', sizes: 'S, M, L, XL, 2X' },
+    { img: 'img-parachute-tee.webp', name: 'Parachute Tee', cat: 'Tees', sizes: 'S, M, L, XL, 2X' },
+    { img: 'img-fleece-shorts.webp', name: 'Fleece Shorts', cat: 'Shorts', sizes: 'S, M, L, XL, 2X' },
+    { img: 'img-sweats-set.webp', name: 'Sweats Set', cat: 'Fleece', sizes: 'S, M, L, XL, 2X' },
+    { img: 'img-mesh-shorts.webp', name: 'Mesh Shorts', cat: 'Shorts', sizes: 'S, M, L, XL, 2X' },
+    { img: 'img-monogram-shorts.webp', name: 'Monogram Shorts', cat: 'Shorts', sizes: 'S, M, L, XL, 2X' },
+    { img: 'img-womens-set.webp', name: "Women's Set", cat: "Women's", sizes: 'S, M, L, XL' },
+    { img: 'img-slides.webp', name: 'Slides', cat: 'Slides', sizes: '7, 8, 9, 10, 11, 12, 13' },
+    { img: 'img-acc-beanie.webp', name: 'Beanie', cat: 'Accessories', sizes: '' },
+    { img: 'img-acc-trucker-cap.webp', name: 'Trucker Cap', cat: 'Accessories', sizes: '' },
+    { img: 'img-acc-socks.webp', name: 'Crew Socks', cat: 'Accessories', sizes: '' },
+    { img: 'img-acc-duffel.webp', name: 'Duffel Bag', cat: 'Accessories', sizes: '' },
+    { img: 'img-acc-keychain-set.webp', name: 'Keychain Set', cat: 'Accessories', sizes: '' },
+    { img: 'img-acc-sticker-pack.webp', name: 'Sticker Pack', cat: 'Accessories', sizes: '' },
+    { img: 'img-acc-phonecase.webp', name: 'Phone Case', cat: 'Accessories', sizes: '' },
+    { img: 'img-acc-plush.webp', name: 'Plush Panda Charm', cat: 'Accessories', sizes: '' },
+    { img: 'img-acc-tote.webp', name: 'Tote Bag', cat: 'Accessories', sizes: '' },
+    { img: 'img-acc-freshener.webp', name: 'Badge Air Freshener', cat: 'Accessories', sizes: '' }
   ];
   function houseImported(hp) {
     return (window._items || []).some(function (i) {
@@ -360,10 +377,11 @@
       return '<div class="admin-item"><span class="house-piece">' +
         '<img class="house-thumb" src="' + esc(hp.img) + '" alt="">' +
         '<span><strong>' + esc(hp.name) + '</strong><br>' +
-        '<span class="note">Accessories' + (houseImported(hp) ? ' - in your pieces' : ' - built in only, not in your pieces yet') + '</span></span></span></div>';
+        '<span class="note">' + esc(hp.cat) + (houseImported(hp) ? ' - in your pieces' : ' - built in only, not in your pieces yet') + '</span></span></span></div>';
     }).join('');
     box.innerHTML = '<h3 class="house-title">HOUSE PIECES (BUILT INTO THE SITE)</h3>' +
       '<p class="note">These pieces are built into the site itself, so they were never in your pieces list. Bring them in and they become real pieces - same names, same order - that you can edit or delete like any other.</p>' +
+      '<p class="note">The hoodie is the Panda Hoodie below — once it\'s in Your Pieces, its photo, price and sizes are edited there like any piece.</p>' +
       rows +
       (missing.length
         ? '<button type="button" class="btn btn-dark" id="house-import" style="margin-top:12px">BRING ALL HOUSE PIECES INTO MY ADMIN</button>'
@@ -382,15 +400,16 @@
       var row = {
         name: hp.name,
         price: '',
-        category: 'Accessories',
-        sizes: '',
+        category: hp.cat,
+        sizes: hp.sizes,
         details: '',
         media: [{ t: 'img', u: hp.img }],
         is_new: false,
         sold_out: false,
         sort: i + 1,
-        // Staggered so the home page rail keeps the built-in order
-        // (the rail shows newest first, so Beanie gets the newest time).
+        // Staggered so the home page rails keep the built-in order
+        // (rails show newest first, so the first piece listed in
+        // HOUSE_PIECES gets the newest time).
         created_at: new Date(Date.now() - i * 60000).toISOString()
       };
       chain = chain.then(function () {
