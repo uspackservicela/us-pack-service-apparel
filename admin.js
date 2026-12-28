@@ -774,6 +774,129 @@
     });
   });
 
+  // ---------- built-in content (accessories teasers) ----------
+  // The ten accessory mockups below are built into the site itself:
+  // they mirror ACC_MOCKUPS + ACC_MOCKUPS_EXTRA in app.js, the
+  // teaser cards the home page Accessories rail shows until real
+  // Accessories pieces exist. They are not products, so until now
+  // their photos could not be changed and they could not be taken
+  // off the site without importing them as pieces first. This
+  // section edits them in place instead. Changes are stored as
+  // content_text on the settings row, one piece per line:
+  // piece id | replacement photo link | hide
+  // The id is the built-in photo's file name without its extension.
+  // The photo link and the hide word are both optional - a line
+  // only exists for a piece the owner changed, and clearing both
+  // brings the built-in photo back. Hiding is a toggle, never a
+  // delete: untick it and the piece comes back.
+  var CONTENT_BUILTINS = [
+    { id: 'img-acc-beanie', img: 'img-acc-beanie.webp', name: 'Beanie' },
+    { id: 'img-acc-trucker-cap', img: 'img-acc-trucker-cap.webp', name: 'Trucker Cap' },
+    { id: 'img-acc-socks', img: 'img-acc-socks.webp', name: 'Crew Socks' },
+    { id: 'img-acc-duffel', img: 'img-acc-duffel.webp', name: 'Duffel Bag' },
+    { id: 'img-acc-keychain-set', img: 'img-acc-keychain-set.webp', name: 'Keychain Set' },
+    { id: 'img-acc-sticker-pack', img: 'img-acc-sticker-pack.webp', name: 'Sticker Pack' },
+    { id: 'img-acc-phonecase', img: 'img-acc-phonecase.webp', name: 'Phone Case' },
+    { id: 'img-acc-plush', img: 'img-acc-plush.webp', name: 'Plush Panda Charm' },
+    { id: 'img-acc-tote', img: 'img-acc-tote.webp', name: 'Tote Bag' },
+    { id: 'img-acc-freshener', img: 'img-acc-freshener.webp', name: 'Badge Air Freshener' }
+  ];
+  var contentEdits = defaultContentEdits();
+  function defaultContentEdits() {
+    var map = {};
+    CONTENT_BUILTINS.forEach(function (b) { map[b.id] = { img: '', hide: false }; });
+    return map;
+  }
+  function parseContentEdits(text) {
+    var map = defaultContentEdits();
+    String(text || '').split('\n').forEach(function (line) {
+      var parts = line.split('|');
+      if (parts.length < 2) return;
+      var id = parts[0].trim();
+      if (!map.hasOwnProperty(id)) return;
+      var img = (parts[1] || '').trim();
+      var state = (parts[2] || '').trim();
+      if (img) map[id].img = img;
+      if (state === 'hide') map[id].hide = true;
+    });
+    return map;
+  }
+  function serializeContentEdits() {
+    return CONTENT_BUILTINS.filter(function (b) {
+      var e = contentEdits[b.id];
+      return e && (e.img || e.hide);
+    }).map(function (b) {
+      var e = contentEdits[b.id];
+      return b.id + ' | ' + e.img + ' | ' + (e.hide ? 'hide' : '');
+    }).join('\n');
+  }
+  function renderContentRows() {
+    var box = document.getElementById('content-rows');
+    if (!box) return;
+    box.innerHTML = CONTENT_BUILTINS.map(function (b) {
+      var e = contentEdits[b.id] || { img: '', hide: false };
+      var eff = e.img || b.img;
+      var thumb = '<a class="card-thumb" href="' + esc(eff) + '" target="_blank" rel="noopener">' +
+        '<img class="edit-thumb-lg" src="' + esc(eff) + '" alt=""></a>';
+      return '<div class="edit-card look-card">' + thumb +
+        '<div class="card-fields">' +
+        '<div class="tile-cat">' + esc(b.name) + '</div>' +
+        '<p class="tile-source">' + (e.hide ? 'Hidden from the site' : (e.img ? 'Your photo' : 'Built-in photo')) + '</p>' +
+        '<label>Photo link — you don\'t need to type here; uploading a photo fills it in</label>' +
+        '<input type="text" data-content-url="' + esc(b.id) + '" value="' + esc(e.img) + '" placeholder="Built-in photo: ' + esc(b.img) + '">' +
+        '<input type="file" accept="image/*" data-content-file="' + esc(b.id) + '">' +
+        '<button type="button" class="btn btn-line card-btn" data-content-upload="' + esc(b.id) + '">Upload + use this photo</button>' +
+        '<label class="check"><input type="checkbox" data-content-hide="' + esc(b.id) + '"' + (e.hide ? ' checked' : '') + '> Hide this from the site</label>' +
+        '</div></div>';
+    }).join('');
+  }
+  document.getElementById('content-rows').addEventListener('input', function (e) {
+    var id = e.target.getAttribute('data-content-url');
+    if (id === null) return;
+    contentEdits[id].img = e.target.value.trim();
+  });
+  document.getElementById('content-rows').addEventListener('change', function (e) {
+    var hid = e.target.getAttribute('data-content-hide');
+    if (hid !== null) {
+      contentEdits[hid].hide = e.target.checked;
+      renderContentRows();
+      return;
+    }
+    if (e.target.getAttribute('data-content-url') !== null) renderContentRows();
+  });
+  document.getElementById('content-rows').addEventListener('click', function (e) {
+    var up = e.target.getAttribute('data-content-upload');
+    if (up === null) return;
+    var card = e.target.closest('.edit-card');
+    var input = card ? card.querySelector('[data-content-file]') : null;
+    if (!input || !input.files || !input.files.length) {
+      say('Pick a photo first, then tap Upload + use this photo.');
+      return;
+    }
+    var f = input.files[0];
+    var btn = e.target;
+    btn.disabled = true;
+    say('Uploading photo...');
+    var ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
+    var path = 'content/' + Date.now() + '.' + ext;
+    db.storage.from('apparel-photos').upload(path, f).then(function (r) {
+      btn.disabled = false;
+      if (r.error) { say('Upload failed: ' + r.error.message); return; }
+      contentEdits[up].img = db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl;
+      renderContentRows();
+      say('Photo uploaded — now tap Save built-in content.');
+    });
+  });
+  document.getElementById('content-save').addEventListener('click', function () {
+    db.from('apparel_settings').update({ content_text: serializeContentEdits() }).eq('id', 1).then(function (r) {
+      if (r.error) {
+        say('Save failed: ' + r.error.message + ' (If this mentions content_text, run the one-time add-content paste first, then save again.)');
+        return;
+      }
+      say('Built-in content saved — the home page shows your changes.');
+    });
+  });
+
   // ---------- drop calendar editor ----------
   // Saved back into drops_text (YYYY-MM-DD | Label per line), the exact
   // format the public calendar already reads - no site change needed.
@@ -844,6 +967,14 @@
       tilePins = tt.pins;
       tileBases = tt.bases;
       renderTileRows();
+      // content_text only exists after the one-time add-content
+      // paste; until then the section shows its hint and the site
+      // keeps the built-in photos untouched.
+      if (!('content_text' in r.data)) {
+        document.getElementById('content-hint').classList.remove('hidden');
+      }
+      contentEdits = parseContentEdits(r.data.content_text);
+      renderContentRows();
     });
   }
   document.getElementById('settings-save').addEventListener('click', function () {

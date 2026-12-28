@@ -7,9 +7,9 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="admin-icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Apparel Admin">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=21"></script>
+<script src="config.js?v=22"></script>
 </head>
 <body>
 <div class="admin-wrap">
@@ -146,6 +146,18 @@
     </div>
     </div>
 
+    <div class="admin-sec" data-sec="content">
+    <h2 class="sec-toggle" tabindex="0" role="button" aria-expanded="false">Built-in content</h2>
+    <div class="sec-body">
+    <div class="panel">
+      <p class="note" style="margin-top:0">These are the built-in pieces on the home page. Change a photo or hide one here — no need to make it a product.</p>
+      <p class="note hidden" id="content-hint">One more step first: run the add-content paste (SQL Editor — paste add-content.txt and tap Run) so these changes can be saved. Until then the site keeps the built-in photos as they are.</p>
+      <div id="content-rows"></div>
+      <button class="btn btn-dark" id="content-save" style="margin-top:14px">Save built-in content</button>
+    </div>
+    </div>
+    </div>
+
     <div class="admin-sec" data-sec="drops">
     <h2 class="sec-toggle" tabindex="0" role="button" aria-expanded="false">Drop calendar</h2>
     <div class="sec-body">
@@ -160,6 +172,6 @@
     </div>
   </div>
 </div>
-<script src="admin.js?v=21"></script>
+<script src="admin.js?v=22"></script>
 </body>
 </html>

@@ -420,6 +420,36 @@
       '<img src="' + esc(m.img) + '" alt="" loading="lazy">' +
       '<div class="card-body"><div class="card-name">' + esc(m.name) + '</div></div></div>';
   }
+  // ---------- built-in content overrides (owner-managed) ----------
+  // content_text lines: piece id | replacement photo link | hide.
+  // The id is the built-in photo's file name without its extension
+  // (img-acc-duffel for img-acc-duffel.webp). The owner edits these
+  // in the admin BUILT-IN CONTENT section: swap a teaser's photo or
+  // hide the teaser, without turning it into a product. Empty or
+  // missing content_text leaves the teasers exactly as built in.
+  var CONTENT_OVERRIDES = {};
+  function parseContent(text) {
+    CONTENT_OVERRIDES = {};
+    String(text || '').split('\n').forEach(function (line) {
+      var parts = line.split('|');
+      if (parts.length < 2) return;
+      var id = parts[0].trim();
+      var img = (parts[1] || '').trim();
+      var state = (parts[2] || '').trim();
+      if (!id) return;
+      if (img || state === 'hide') CONTENT_OVERRIDES[id] = { img: img, hide: state === 'hide' };
+    });
+  }
+  function teaserId(img) {
+    return String(img || '').split('/').pop().replace(/\.[a-z0-9]+$/i, '');
+  }
+  function visibleTeasers() {
+    return ACC_MOCKUPS.map(function (m) {
+      var o = CONTENT_OVERRIDES[teaserId(m.img)];
+      if (o && o.hide) return null;
+      return { img: (o && o.img) ? o.img : m.img, name: m.name };
+    }).filter(function (m) { return m; });
+  }
   function renderRails() {
     // New Drops shows only when flagged pieces exist.
     var flagged = ITEMS.filter(function (i) { return i.is_new; }).sort(byNewest);
@@ -428,7 +458,11 @@
     // Featured rails are always visible: real product cards once the
     // category has products, mockup teaser cards until then.
     var acc = ITEMS.filter(function (i) { return i.category === 'Accessories'; }).sort(byNewest);
-    document.getElementById('rail-acc').innerHTML = acc.length ? acc.map(card).join('') : ACC_MOCKUPS.map(viewCard).join('');
+    var teasers = acc.length ? [] : visibleTeasers();
+    document.getElementById('rail-acc').innerHTML = acc.length ? acc.map(card).join('') : teasers.map(viewCard).join('');
+    // If every teaser is hidden and no real pieces exist, the whole
+    // Accessories section folds away instead of showing an empty rail.
+    document.getElementById('accessories').classList.toggle('hidden', acc.length === 0 && teasers.length === 0);
   }
   // Probe the second-wave accessory photos: when a file loads, its
   // card takes its place in the rail (order preserved by splice slot).
@@ -974,6 +1008,8 @@
       if (r.data.about_text) document.getElementById('about-text').textContent = r.data.about_text;
       renderHero(r.data.hero_text);
       renderLookbook(r.data.lookbook_text);
+      parseContent(r.data.content_text);
+      renderRails();
       parseTiles(r.data.tiles_text);
       renderTiles();
       parseDrops(r.data.drops_text);
