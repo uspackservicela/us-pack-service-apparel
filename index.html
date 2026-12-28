@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>US Pack Service - Apparel | USPS by Sossa</title>
+<meta name="description" content="US Pack Service apparel. Los Angeles streetwear. Limited releases, no restocks. USPS by Sossa.">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="USPS Apparel">
+<meta name="theme-color" content="#0d0c0a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Archivo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+</head>
+<body>
+
+<div class="marquee" aria-hidden="true"><div class="marquee-track" id="marquee-track"></div></div>
+
+<header class="topbar">
+  <button class="icon-btn burger" id="menu-btn" aria-label="Open menu">
+    <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+  </button>
+  <a class="brand" href="#/" aria-label="US Pack Service Apparel - home">
+    <img src="logo.png" alt="US Pack Service" class="brand-logo">
+    <span class="brand-word">US PACK SERVICE <em>APPAREL</em></span>
+  </a>
+  <div class="top-icons">
+    <button class="icon-btn" id="top-search" aria-label="Search pieces" aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7"/><line x1="16" y1="16" x2="22" y2="22"/></svg>
+    </button>
+    <button class="icon-btn" id="cart-btn" aria-label="Open cart">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 7.5h13.6l-1.1 12a2 2 0 0 1-2 1.8H8.3a2 2 0 0 1-2-1.8l-1.1-12z"/><path d="M8.5 10V6.3a3.5 3.5 0 0 1 7 0V10"/></svg>
+      <span class="cart-badge hidden" id="cart-count">0</span>
+    </button>
+    <a class="icon-btn ig-link" href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener" aria-label="DM us on Instagram">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.4"/><circle cx="17.6" cy="6.4" r="1.3" fill="currentColor" stroke="none"/></svg>
+    </a>
+  </div>
+</header>
+
+<div class="search-strip hidden" id="search-strip">
+  <input id="search" type="search" placeholder="Search pieces..." autocomplete="off" aria-label="Search pieces">
+</div>
+
+<div class="drawer-backdrop hidden" id="drawer-backdrop"></div>
+<aside class="drawer" id="drawer" aria-label="Site menu">
+  <div class="drawer-head">
+    <span class="drawer-title">Menu</span>
+    <button class="drawer-x" id="drawer-x" aria-label="Close menu">&times;</button>
+  </div>
+  <nav class="drawer-nav">
+    <button class="drawer-toggle" id="drawer-shop-toggle" aria-expanded="false" aria-controls="drawer-cats-wrap">
+      <span>Shop All</span><span class="drawer-chevron" id="drawer-chevron">+</span>
+    </button>
+    <div class="drawer-cats-wrap hidden" id="drawer-cats-wrap">
+      <a href="#/shop" id="drawer-shopall">View All Pieces</a>
+      <div class="drawer-cats" id="drawer-cats"></div>
+    </div>
+    <a href="#new">New Drops</a>
+    <a href="#lookbook">Lookbook</a>
+    <a href="#/about">About</a>
+    <a href="#/faq">FAQ</a>
+    <a href="#calendar">Drop Calendar</a>
+    <a href="#/contact">Contact</a>
+    <a href="https://us-pack-service.uspackservicela.workers.dev" target="_blank" rel="noopener">USPS Members</a>
+  </nav>
+  <p class="drawer-sign">USPS by Sossa</p>
+</aside>
+
+<aside class="cart-drawer" id="cart-drawer" aria-label="Your cart">
+  <div class="drawer-head">
+    <span class="drawer-title">Your Cart</span>
+    <button class="drawer-x" id="cart-x" aria-label="Close cart">&times;</button>
+  </div>
+  <div class="cart-items" id="cart-items"></div>
+  <div class="cart-empty hidden" id="cart-empty">
+    <p>Your cart is empty.</p>
+    <a class="cart-shop-link" href="#/shop">Start shopping</a>
+  </div>
+  <div class="cart-foot" id="cart-foot">
+    <div class="cart-subtotal"><span>Subtotal</span><span id="cart-subtotal">$0</span></div>
+    <button class="btn btn-orange cart-send" id="cart-send">Send Order</button>
+    <div class="cart-sent hidden" id="cart-sent">
+      <p class="cart-sent-line" id="cart-sent-line">Order copied - paste it in the DM and hit send.</p>
+      <div class="cart-order-box hidden" id="cart-order-box-wrap">
+        <p class="cart-copy-line">Copy this, then open the DM:</p>
+        <textarea class="cart-order-text" id="cart-order-text" readonly rows="5"></textarea>
+      </div>
+      <a class="btn btn-dark cart-dm" href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener">Open Instagram DM</a>
+    </div>
+    <button class="cart-clear" id="cart-clear">Clear cart</button>
+  </div>
+</aside>
+
+<div id="top"></div>
+
+<!-- ================= HOME VIEW ================= -->
+<main id="view-home" class="pageview">
+
+<section class="hero">
+  <div class="hero-copy">
+    <p class="kicker">Los Angeles - Limited releases - No restocks</p>
+    <h2 class="slab">Wear it<br>like you<br>mean it.</h2>
+    <p class="hero-text">Los Angeles clothing in limited runs - heavyweight fleece, tees, shorts, and accessories, each designed its own way. When a piece is gone, it is gone.</p>
+    <div class="hero-ctas">
+      <a class="btn btn-dark" href="#/shop">Shop the drop</a>
+      <a class="btn btn-line ig-link" href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener">DM to order</a>
+    </div>
+  </div>
+  <figure class="hero-img">
+    <img src="img-hoodie.webp" alt="USPS back-print hoodie, front and back">
+    <figcaption>The back-print hoodie - USPS by Sossa</figcaption>
+  </figure>
+</section>
+
+<section id="new" class="section hidden">
+  <h3 class="sec-title">- NEW DROPS -</h3>
+  <div class="rail" id="rail-new"></div>
+  <p class="view-all-row"><a class="view-all" href="#/shop" data-goto="__new">View all &#8594;</a></p>
+</section>
+
+<section id="accessories" class="section">
+  <h3 class="sec-title">- ACCESSORIES -</h3>
+  <div class="rail" id="rail-acc"></div>
+  <p class="view-all-row"><a class="view-all" href="#/shop" data-goto="Accessories">View all &#8594;</a></p>
+</section>
+
+<section id="collections" class="section">
+  <h3 class="sec-title">- SHOP BY COLLECTION -</h3>
+  <div class="tiles" id="tiles"></div>
+</section>
+
+<section id="ladies" class="section">
+  <h3 class="sec-title">- WOMEN'S -</h3>
+  <div class="rail" id="rail-ladies"></div>
+  <p class="view-all-row"><a class="view-all" href="#/shop" data-goto="Women's">View all &#8594;</a></p>
+</section>
+
+<a class="shop-band" href="#/shop">
+  <span class="shop-band-text">Shop All<span class="shop-band-arrow">&#8594;</span></span>
+  <span class="shop-band-sub">Every piece - one place</span>
+</a>
+
+<section id="lookbook" class="section">
+  <h3 class="sec-title">- LOOKBOOK -</h3>
+  <div class="look-row">
+    <figure data-look="img-parachute-tee.webp"><img src="img-parachute-tee.webp" alt="Parachute tee front and back"><figcaption>Parachute Tee</figcaption></figure>
+    <figure data-look="img-sweats-set.webp"><img src="img-sweats-set.webp" alt="Sweats set front and back"><figcaption>Sweats Set</figcaption></figure>
+    <figure data-look="img-fleece-shorts.webp"><img src="img-fleece-shorts.webp" alt="Fleece shorts front and back"><figcaption>Fleece Shorts</figcaption></figure>
+    <figure data-look="img-monogram-shorts.webp"><img src="img-monogram-shorts.webp" alt="Monogram shorts"><figcaption>Monogram Shorts</figcaption></figure>
+  </div>
+  <p class="look-note">Front, back, and the details in between - every piece designed its own way.
+    Built like a premium wardrobe, signed USPS by Sossa.</p>
+</section>
+
+<section id="calendar" class="section">
+  <h3 class="sec-title">- DROP CALENDAR -</h3>
+  <div class="cal-box">
+    <div class="cal-head">
+      <button class="cal-arrow" id="cal-prev" aria-label="Previous month">&#8249;</button>
+      <div class="cal-month" id="cal-month"></div>
+      <button class="cal-arrow" id="cal-next" aria-label="Next month">&#8250;</button>
+    </div>
+    <div class="cal-week"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <p class="cal-label" id="cal-label"></p>
+  </div>
+  <p class="cal-note">Drop days get the orange dot. No list to join, nothing to keep up with - the calendar is the schedule.</p>
+</section>
+
+<section id="stay-updated" class="section">
+  <h3 class="sec-title">- STAY UPDATED -</h3>
+  <p class="su-line">Drops and shop news, straight to your inbox - only when there is something worth sending.</p>
+  <div id="su-area">
+    <div class="su-row">
+      <input id="su-email" type="email" placeholder="Email" autocomplete="email" aria-label="Email address">
+      <button class="su-btn" id="su-submit" aria-label="Join the email list">&#8594;</button>
+    </div>
+    <p class="su-status" id="su-status"></p>
+  </div>
+</section>
+
+</main>
+
+<!-- ================= SHOP VIEW ================= -->
+<main id="view-shop" class="pageview hidden">
+<section class="section">
+  <a class="back-link" href="#/">- BACK -</a>
+  <h3 class="sec-title">- SHOP ALL -</h3>
+  <div class="chips" id="shop-chips"></div>
+  <p class="drop-count" id="drop-count"></p>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty">
+    <p class="empty-big">First Drop Loading</p>
+    <p>Pieces land here the moment they are ready. Follow
+      <a class="ig-link" href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener">@uspackservicela</a>
+      so you see them first.</p>
+  </div>
+</section>
+</main>
+
+<!-- ================= ABOUT VIEW ================= -->
+<main id="view-about" class="pageview hidden">
+<section id="about" class="section about">
+  <a class="back-link" href="#/">- BACK TO SHOP -</a>
+  <h3 class="sec-title left">- ABOUT -</h3>
+  <p class="about-text" id="about-text">USPS by Sossa is an independent Los Angeles clothing label from US Pack Service. We design fleece, tees, shorts, and accessories in limited runs - sometimes a bold graphic, sometimes embroidery, a tonal print, a patch, or a clean cut with almost nothing on it. The point is not one formula. It is pieces with their own identity, released under one name.</p>
+  <p class="signoff">USPS <span>by Sossa</span></p>
+</section>
+</main>
+
+<!-- ================= FAQ VIEW ================= -->
+<main id="view-faq" class="pageview hidden">
+<section id="faq" class="section">
+  <a class="back-link" href="#/">- BACK TO SHOP -</a>
+  <h3 class="sec-title">- FAQ -</h3>
+  <div class="faq-list">
+    <details><summary>How do I order?</summary><p>Tap any piece to open it, pick your size and hit Add to Cart - or DM to Order for a single piece. When your cart is ready, hit Send Order: it copies your order and opens our Instagram DM, just paste and send. We confirm availability and send payment and shipping details in the chat. Nothing is held without payment.</p></details>
+    <details><summary>How does shipping work?</summary><p>We ship anywhere in the US. Shipping is calculated at order time based on your address and the pieces you grab, and it is confirmed with you before you pay anything.</p></details>
+    <details><summary>What is the returns policy?</summary><p>Limited drops are final sale - no returns or exchanges once a piece ships. The exception: if your piece arrives damaged, message us on Instagram with a photo and we will make it right.</p></details>
+    <details><summary>When do drops happen?</summary><p>Drop days are pinned on the drop calendar - the orange dots. Drops are limited releases announced on Instagram too. When a run sells out, it does not come back.</p></details>
+  </div>
+</section>
+</main>
+
+<!-- ================= CONTACT VIEW ================= -->
+<main id="view-contact" class="pageview hidden">
+<section id="contact" class="section">
+  <a class="back-link" href="#/">- BACK TO SHOP -</a>
+  <h3 class="sec-title">- GET IN CONTACT -</h3>
+  <div id="contact-area">
+    <div class="contact-form">
+      <input id="ct-name" type="text" placeholder="Name *" autocomplete="name">
+      <input id="ct-contact" type="email" placeholder="Email *" autocomplete="email">
+      <textarea id="ct-message" placeholder="Comment"></textarea>
+      <button class="btn btn-dark" id="ct-submit">Submit</button>
+      <p class="ct-status" id="ct-status"></p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="foot-big">US PACK SERVICE</div>
+  <div class="foot-grid">
+    <div class="foot-col">
+      <h5>Store Information</h5>
+      <p>Los Angeles - online only</p>
+      <p>Orders run through Instagram DM</p>
+      <a href="https://us-pack-service.uspackservicela.workers.dev" target="_blank" rel="noopener">USPS Members</a>
+    </div>
+    <div class="foot-col">
+      <h5>The House</h5>
+      <a href="#collections">Collections</a>
+      <a href="#lookbook">Lookbook</a>
+      <a href="#/about">About</a>
+      <a href="#/faq">FAQ</a>
+      <a href="#calendar">Drop Calendar</a>
+      <a href="#/contact">Contact</a>
+    </div>
+  </div>
+  <p class="foot-small">USPS by Sossa - Los Angeles - Limited releases, no restocks.</p>
+</footer>
+
+<div class="modal hidden" id="modal">
+  <div class="modal-card">
+    <button class="modal-x" id="modal-x" aria-label="Close">&times;</button>
+    <div id="modal-media"></div>
+    <div class="modal-body">
+      <div class="modal-tags" id="modal-tags"></div>
+      <h4 id="modal-name"></h4>
+      <div class="modal-price" id="modal-price"></div>
+      <div class="modal-sizes" id="modal-sizes"></div>
+      <div class="modal-qty" id="modal-qty">
+        <span class="size-label">Qty:</span>
+        <button class="qty-btn" id="qty-minus" aria-label="One less">&#8722;</button>
+        <span class="qty-num" id="qty-num">1</span>
+        <button class="qty-btn" id="qty-plus" aria-label="One more">+</button>
+      </div>
+      <p class="modal-error hidden" id="modal-error"></p>
+      <p class="modal-details" id="modal-details"></p>
+      <div class="modal-actions">
+        <button class="btn btn-orange" id="modal-add">Add to Cart</button>
+        <a class="btn btn-dark ig-link" id="modal-dm" href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener">DM to Order</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox hidden" id="lightbox">
+  <button class="lb-x" id="lb-x" aria-label="Close zoom">&times;</button>
+  <div class="lb-stage" id="lb-stage"><img id="lb-img" src="" alt=""></div>
+  <p class="lb-hint">Pinch or double-tap to zoom</p>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
