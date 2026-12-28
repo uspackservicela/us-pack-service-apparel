@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apparel Admin</title>
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="admin-icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Apparel Admin">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<div class="admin-wrap">
+  <h1>USPS Apparel</h1>
+  <p class="note">Owner access only. Log in with the owner account to manage the site.</p>
+
+  <div id="login-panel">
+    <h2>Log in</h2>
+    <div class="panel">
+      <label>Email</label>
+      <input id="login-email" type="email" autocomplete="username">
+      <label>Password</label>
+      <input id="login-password" type="password" autocomplete="current-password">
+      <p id="login-status" class="note"></p>
+      <button class="btn btn-dark" id="login-btn" style="margin-top:12px">Log in</button>
+    </div>
+  </div>
+
+  <div id="admin-panel" class="hidden">
+    <p id="status"></p>
+    <button class="btn btn-line btn-small" id="logout-btn">Log out</button>
+
+    <h2>Add / edit a piece</h2>
+    <div class="panel">
+      <input type="hidden" id="item-id">
+      <label>Name</label>
+      <input id="item-name" type="text" placeholder="Back-Print Hoodie">
+      <label>Price</label>
+      <input id="item-price" type="text" placeholder="$145">
+      <label>Category</label>
+      <select id="item-category"></select>
+      <label>Sizes (comma separated)</label>
+      <input id="item-sizes" type="text" placeholder="S, M, L, XL">
+      <label>Details</label>
+      <textarea id="item-details" placeholder="Heavyweight fleece. Small chest hit, full back print."></textarea>
+      <label>Photos + videos (one pick - the order you pick them is the order they show)</label>
+      <input id="item-media" type="file" accept="image/*,video/*" multiple>
+      <div class="thumbs" id="media-current"></div>
+      <label class="check"><input type="checkbox" id="item-new"> Mark as NEW</label>
+      <label class="check"><input type="checkbox" id="item-sold"> Sold out</label>
+      <label>Sort order (lower shows first)</label>
+      <input id="item-sort" type="number" value="0">
+      <button class="btn btn-dark" id="item-save" style="margin-top:14px">Save piece</button>
+      <button class="btn btn-line" id="item-clear" style="margin-top:14px">Clear form</button>
+    </div>
+
+    <h2>Your pieces</h2>
+    <div id="items-list"></div>
+
+    <h2>Site details</h2>
+    <div class="panel">
+      <label>Announcement (runs across the top of the site)</label>
+      <input id="set-announcement" type="text">
+      <label>About text</label>
+      <textarea id="set-about"></textarea>
+      <label>Instagram handle (no @)</label>
+      <input id="set-instagram" type="text">
+      <button class="btn btn-dark" id="settings-save" style="margin-top:14px">Save site details</button>
+    </div>
+  </div>
+</div>
+<script src="admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,192 @@
+// US Pack Service - Apparel owner admin. All changes go straight to your own project.
+(function () {
+  var cfg = window.USPS_CONFIG || {};
+  var status = document.getElementById('status');
+  function say(msg) { status.textContent = msg; }
+
+  if (!cfg.SUPABASE_URL || cfg.SUPABASE_URL.indexOf('PASTE') === 0) {
+    document.getElementById('login-status').textContent =
+      'Setup not finished: paste your two values into config.js first (see README).';
+    return;
+  }
+  var db = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+  var CATS = ['Fleece', 'Tees', 'Shorts', "Women's", 'Slides'];
+  var editMedia = [];
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function showAdmin(on) {
+    document.getElementById('login-panel').classList.toggle('hidden', on);
+    document.getElementById('admin-panel').classList.toggle('hidden', !on);
+  }
+  document.getElementById('login-btn').addEventListener('click', function () {
+    var email = document.getElementById('login-email').value.trim();
+    var pw = document.getElementById('login-password').value;
+    db.auth.signInWithPassword({ email: email, password: pw }).then(function (r) {
+      if (r.error) document.getElementById('login-status').textContent = 'Login failed: ' + r.error.message;
+      else { showAdmin(true); loadAll(); }
+    });
+  });
+  document.getElementById('logout-btn').addEventListener('click', function () {
+    db.auth.signOut().then(function () { showAdmin(false); });
+  });
+  db.auth.getSession().then(function (r) {
+    if (r.data.session) { showAdmin(true); loadAll(); }
+  });
+
+  function loadAll() { loadCats(); loadItems(); loadSettings(); }
+
+  function loadCats() {
+    return db.from('apparel_categories').select('*').order('sort').then(function (r) {
+      if (r.data && r.data.length) CATS = r.data.map(function (c) { return c.name; });
+      document.getElementById('item-category').innerHTML = CATS.map(function (c) {
+        return '<option value="' + esc(c) + '">' + esc(c) + '</option>';
+      }).join('');
+    });
+  }
+
+  // ---------- media picker ----------
+  function renderThumbs() {
+    document.getElementById('media-current').innerHTML = editMedia.map(function (m, i) {
+      var inner = m.t === 'vid'
+        ? '<video src="' + esc(m.u) + '" muted playsinline></video>'
+        : '<img src="' + esc(m.u) + '" alt="">';
+      return '<span class="thumb">' + inner +
+        '<button type="button" data-rm="' + i + '" aria-label="Remove">&times;</button></span>';
+    }).join('');
+  }
+  document.getElementById('media-current').addEventListener('click', function (e) {
+    var rm = e.target.getAttribute('data-rm');
+    if (rm === null) return;
+    editMedia.splice(parseInt(rm, 10), 1);
+    renderThumbs();
+  });
+
+  // ---------- items ----------
+  function clearForm() {
+    ['item-id', 'item-name', 'item-price', 'item-sizes', 'item-details'].forEach(function (id) {
+      document.getElementById(id).value = '';
+    });
+    document.getElementById('item-new').checked = false;
+    document.getElementById('item-sold').checked = false;
+    document.getElementById('item-sort').value = 0;
+    document.getElementById('item-media').value = '';
+    editMedia = [];
+    renderThumbs();
+  }
+  document.getElementById('item-clear').addEventListener('click', clearForm);
+
+  document.getElementById('item-save').addEventListener('click', function () {
+    var btn = this;
+    var name = document.getElementById('item-name').value.trim();
+    if (!name) { say('Give the piece a name first.'); return; }
+    btn.disabled = true;
+    var picked = Array.prototype.slice.call(document.getElementById('item-media').files);
+    var images = picked.filter(function (f) { return f.type.indexOf('image') === 0; });
+    var videos = picked.filter(function (f) { return f.type.indexOf('video') === 0; });
+    var jobs = images.concat(videos).map(function (f) {
+      return { f: f, t: f.type.indexOf('video') === 0 ? 'vid' : 'img' };
+    });
+    var added = [];
+    function uploadNext(i) {
+      if (i >= jobs.length) { finishSave(); return; }
+      say('Uploading ' + (i + 1) + ' of ' + jobs.length + '...');
+      var job = jobs[i];
+      var ext = (job.f.name.split('.').pop() || 'bin').toLowerCase();
+      var path = 'items/' + Date.now() + '-' + i + '.' + ext;
+      db.storage.from('apparel-photos').upload(path, job.f).then(function (r) {
+        if (r.error) { say('Upload failed: ' + r.error.message); btn.disabled = false; return; }
+        added.push({ t: job.t, u: db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl });
+        uploadNext(i + 1);
+      });
+    }
+    function finishSave() {
+      var row = {
+        name: name,
+        price: document.getElementById('item-price').value.trim(),
+        category: document.getElementById('item-category').value,
+        sizes: document.getElementById('item-sizes').value.trim(),
+        details: document.getElementById('item-details').value.trim(),
+        media: editMedia.concat(added),
+        is_new: document.getElementById('item-new').checked,
+        sold_out: document.getElementById('item-sold').checked,
+        sort: parseInt(document.getElementById('item-sort').value, 10) || 0
+      };
+      var id = document.getElementById('item-id').value;
+      var q = id ? db.from('apparel_items').update(row).eq('id', id)
+                 : db.from('apparel_items').insert(row);
+      q.then(function (r) {
+        btn.disabled = false;
+        if (r.error) { say('Save failed: ' + r.error.message); return; }
+        say('Saved - "' + name + '" is live. Form is clear, add the next one.');
+        clearForm();
+        loadItems();
+      });
+    }
+    if (jobs.length) uploadNext(0); else finishSave();
+  });
+
+  function loadItems() {
+    db.from('apparel_items').select('*').order('sort').order('created_at').then(function (r) {
+      var items = r.data || [];
+      window._items = items;
+      document.getElementById('items-list').innerHTML = items.map(function (i) {
+        return '<div class="admin-item"><span><strong>' + esc(i.name) + '</strong> ' + esc(i.price || '') +
+          '<br><span class="note">' + esc(i.category || '') + (i.sold_out ? ' - SOLD OUT' : '') + (i.is_new ? ' - NEW' : '') + '</span></span>' +
+          '<span><button class="btn btn-small btn-line" data-edit="' + i.id + '">Edit</button> ' +
+          '<button class="btn btn-small btn-danger" data-del="' + i.id + '">Delete</button></span></div>';
+      }).join('') || '<p class="note">No pieces yet - add your first one above.</p>';
+    });
+  }
+  document.getElementById('items-list').addEventListener('click', function (e) {
+    var edit = e.target.getAttribute('data-edit');
+    var del = e.target.getAttribute('data-del');
+    if (edit) {
+      var it = (window._items || []).filter(function (i) { return i.id === edit; })[0];
+      if (!it) return;
+      document.getElementById('item-id').value = it.id;
+      document.getElementById('item-name').value = it.name || '';
+      document.getElementById('item-price').value = it.price || '';
+      document.getElementById('item-category').value = it.category || CATS[0];
+      document.getElementById('item-sizes').value = it.sizes || '';
+      document.getElementById('item-details').value = it.details || '';
+      document.getElementById('item-new').checked = !!it.is_new;
+      document.getElementById('item-sold').checked = !!it.sold_out;
+      document.getElementById('item-sort').value = it.sort || 0;
+      document.getElementById('item-media').value = '';
+      editMedia = (it.media || []).slice();
+      renderThumbs();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      say('Editing "' + it.name + '" - change anything, then Save piece.');
+    }
+    if (del) {
+      if (!confirm('Delete this piece for good?')) return;
+      db.from('apparel_items').delete().eq('id', del).then(function (r) {
+        if (r.error) say('Delete failed: ' + r.error.message);
+        else { say('Piece deleted.'); loadItems(); }
+      });
+    }
+  });
+
+  // ---------- settings ----------
+  function loadSettings() {
+    db.from('apparel_settings').select('*').eq('id', 1).single().then(function (r) {
+      if (!r.data) return;
+      document.getElementById('set-announcement').value = r.data.announcement || '';
+      document.getElementById('set-about').value = r.data.about_text || '';
+      document.getElementById('set-instagram').value = r.data.instagram || '';
+    });
+  }
+  document.getElementById('settings-save').addEventListener('click', function () {
+    db.from('apparel_settings').update({
+      announcement: document.getElementById('set-announcement').value.trim(),
+      about_text: document.getElementById('set-about').value.trim(),
+      instagram: document.getElementById('set-instagram').value.trim().replace(/^@/, '')
+    }).eq('id', 1).then(function (r) {
+      say(r.error ? 'Save failed: ' + r.error.message : 'Site details saved.');
+    });
+  });
+})();
