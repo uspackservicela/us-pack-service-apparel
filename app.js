@@ -10,12 +10,31 @@
     'Tees': 'img-parachute-tee.webp',
     'Shorts': 'img-mesh-shorts.webp',
     "Women's": 'img-womens-set.webp',
+    'USPS Ladies': 'img-womens-set.webp',
     'Slides': 'img-slides.webp',
     'Accessories': 'img-monogram-shorts.webp'
   };
+  // The women's category may be named "Women's" or "USPS Ladies" in the
+  // database - both mean the same category everywhere in the code.
+  function canonCat(c) {
+    return (c === "Women's" || c === 'USPS Ladies') ? "Women's" : c;
+  }
+  var ACC_MOCKUPS = [
+    { img: 'img-acc-beanie.webp', name: 'Beanie' },
+    { img: 'img-acc-trucker-cap.webp', name: 'Trucker Cap' },
+    { img: 'img-acc-socks.webp', name: 'Crew Socks' },
+    { img: 'img-acc-duffel.webp', name: 'Duffel Bag' },
+    { img: 'img-acc-keychain-set.webp', name: 'Keychain Set' },
+    { img: 'img-acc-sticker-pack.webp', name: 'Sticker Pack' }
+  ];
+  var LADIES_MOCKUPS = [
+    { img: 'img-womens-set.webp', name: 'Ladies Set' }
+  ];
   var ITEMS = [];
   var activeCat = 'All';
+  var onlyNew = false;
   var query = '';
+  var pendingFilter = null;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -70,45 +89,91 @@
   document.getElementById('drawer-x').addEventListener('click', closeDrawer);
   backdrop.addEventListener('click', closeDrawer);
   drawer.addEventListener('click', function (e) { if (e.target.closest('a')) closeDrawer(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeDrawer(); closeLightbox(); } });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { closeDrawer(); closeLightbox(); closeSearch(); }
+  });
   function renderDrawerCats() {
     document.getElementById('drawer-cats').innerHTML = CATS.map(function (c) {
-      return '<a href="#shop" data-drawer-cat="' + esc(c) + '">' + esc(c) + '</a>';
+      return '<a href="#/shop" data-drawer-cat="' + esc(c) + '">' + esc(c) + '</a>';
     }).join('');
   }
   document.getElementById('drawer-cats').addEventListener('click', function (e) {
-    var a = e.target.closest('[data-drawer-cat]'); if (a) setCat(a.getAttribute('data-drawer-cat'));
+    var a = e.target.closest('[data-drawer-cat]'); if (a) goShop(a.getAttribute('data-drawer-cat'));
   });
-  document.getElementById('drawer-shopall').addEventListener('click', function () { setCat('All'); });
+  document.getElementById('drawer-shopall').addEventListener('click', function () { goShop('All'); });
 
   // ---------- tiles ----------
   function renderTiles() {
     document.getElementById('tiles').innerHTML = CATS.map(function (c) {
-      var img = TILE_IMG[c];
+      var img = TILE_IMG[c] || TILE_IMG[canonCat(c)];
       var pic = img ? '<img src="' + img + '" alt="' + esc(c) + ' collection" loading="lazy">'
                      : '<img src="logo.png" alt="" class="tile-logo">';
-      return '<button class="tile' + (c === activeCat ? ' on' : '') + '" data-cat="' + esc(c) + '">' +
+      return '<button class="tile" data-cat="' + esc(c) + '">' +
         pic + '<span>' + esc(c) + '</span></button>';
     }).join('');
   }
-  function setCat(c) {
-    activeCat = c;
-    renderTiles();
-    renderGrid();
-  }
   document.getElementById('tiles').addEventListener('click', function (e) {
     var t = e.target.closest('[data-cat]'); if (!t) return;
-    setCat(t.getAttribute('data-cat'));
-    document.getElementById('shop').scrollIntoView({ behavior: 'smooth' });
+    goShop(t.getAttribute('data-cat'));
   });
-  document.getElementById('search').addEventListener('input', function (e) {
-    query = e.target.value.trim().toLowerCase(); renderGrid();
-  });
-  function goSearch() {
-    document.getElementById('shop').scrollIntoView({ behavior: 'smooth' });
-    setTimeout(function () { document.getElementById('search').focus({ preventScroll: true }); }, 450);
+
+  // ---------- shop view: chips + filters ----------
+  function setCat(c) {
+    activeCat = canonCat(c);
+    onlyNew = false;
+    renderChips();
+    renderGrid();
   }
-  document.getElementById('top-search').addEventListener('click', goSearch);
+  function setNewFilter() {
+    activeCat = 'All';
+    onlyNew = true;
+    renderChips();
+    renderGrid();
+  }
+  function applyFilter(f) {
+    if (f === '__new') setNewFilter();
+    else setCat(f || 'All');
+  }
+  function renderChips() {
+    var names = ['All', 'New'].concat(CATS);
+    document.getElementById('shop-chips').innerHTML = names.map(function (c) {
+      var on = (c === 'New') ? onlyNew : (!onlyNew && canonCat(c) === activeCat);
+      return '<button class="chip' + (on ? ' on' : '') + '" data-chip="' + esc(c) + '">' + esc(c) + '</button>';
+    }).join('');
+  }
+  document.getElementById('shop-chips').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-chip]'); if (!b) return;
+    var c = b.getAttribute('data-chip');
+    if (c === 'New') setNewFilter(); else setCat(c);
+  });
+  function goShop(filter) {
+    pendingFilter = filter;
+    if (currentRoute() === 'shop') { applyRoute(); }
+    else location.hash = '#/shop';
+  }
+  document.querySelectorAll('[data-goto]').forEach(function (a) {
+    a.addEventListener('click', function () { pendingFilter = a.getAttribute('data-goto'); });
+  });
+
+  // ---------- header search strip ----------
+  var searchStrip = document.getElementById('search-strip');
+  var searchInput = document.getElementById('search');
+  var searchBtn = document.getElementById('top-search');
+  function closeSearch() {
+    searchStrip.classList.add('hidden');
+    searchBtn.setAttribute('aria-expanded', 'false');
+  }
+  searchBtn.addEventListener('click', function () {
+    var opening = searchStrip.classList.contains('hidden');
+    searchStrip.classList.toggle('hidden', !opening);
+    searchBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+    if (opening) searchInput.focus({ preventScroll: true });
+  });
+  searchInput.addEventListener('input', function (e) {
+    query = e.target.value.trim().toLowerCase();
+    setCat('All');
+    if (currentRoute() !== 'shop') location.hash = '#/shop';
+  });
 
   // ---------- cards, grid, rails ----------
   function card(item) {
@@ -126,7 +191,8 @@
   }
   function renderGrid() {
     var list = ITEMS.filter(function (i) {
-      if (activeCat !== 'All' && i.category !== activeCat) return false;
+      if (onlyNew && !i.is_new) return false;
+      if (activeCat !== 'All' && canonCat(i.category) !== activeCat) return false;
       if (query && (i.name + ' ' + (i.category || '') + ' ' + (i.details || '')).toLowerCase().indexOf(query) === -1) return false;
       return true;
     });
@@ -138,14 +204,23 @@
   function byNewest(a, b) {
     return String(b.created_at || '').localeCompare(String(a.created_at || ''));
   }
+  function viewCard(m) {
+    // View-only teaser card (mockup): name under the image, tap zooms.
+    return '<div class="card view-card" data-look="' + esc(m.img) + '">' +
+      '<img src="' + esc(m.img) + '" alt="" loading="lazy">' +
+      '<div class="card-body"><div class="card-name">' + esc(m.name) + '</div></div></div>';
+  }
   function renderRails() {
-    // Sections render only when they hold real pieces - no placeholder text.
+    // New Drops shows only when flagged pieces exist.
     var flagged = ITEMS.filter(function (i) { return i.is_new; }).sort(byNewest);
     document.getElementById('new').classList.toggle('hidden', flagged.length === 0);
     document.getElementById('rail-new').innerHTML = flagged.map(card).join('');
+    // Featured rails are always visible: real product cards once the
+    // category has products, mockup teaser cards until then.
     var acc = ITEMS.filter(function (i) { return i.category === 'Accessories'; }).sort(byNewest);
-    document.getElementById('accessories').classList.toggle('hidden', acc.length === 0);
-    document.getElementById('rail-acc').innerHTML = acc.map(card).join('');
+    document.getElementById('rail-acc').innerHTML = acc.length ? acc.map(card).join('') : ACC_MOCKUPS.map(viewCard).join('');
+    var ladies = ITEMS.filter(function (i) { return canonCat(i.category) === "Women's"; }).sort(byNewest);
+    document.getElementById('rail-ladies').innerHTML = ladies.length ? ladies.map(card).join('') : LADIES_MOCKUPS.map(viewCard).join('');
   }
 
   // ---------- modal + zoom lightbox ----------
@@ -240,6 +315,11 @@
       var it = ITEMS.filter(function (i) { return i.id === c.getAttribute('data-item'); })[0];
       if (it) openModal(it);
     }
+  });
+  // Lookbook figures + mockup teaser cards open the zoom lightbox.
+  document.addEventListener('click', function (e) {
+    var f = e.target.closest('[data-look]');
+    if (f) openLightbox(f.getAttribute('data-look'));
   });
   document.getElementById('modal-x').addEventListener('click', closeModal);
   document.getElementById('modal').addEventListener('click', function (e) {
@@ -414,12 +494,47 @@
     });
   });
 
+  // ---------- hash router ----------
+  // #/ = home, #/shop, #/about, #/faq, #/contact are views.
+  // Plain home anchors (#new, #lookbook, #collections, #calendar,
+  // #stay-updated, #top) show home and scroll to the section.
+  var ROUTES = { shop: 'view-shop', about: 'view-about', faq: 'view-faq', contact: 'view-contact' };
+  function currentRoute() {
+    var h = location.hash.replace(/^#\/?/, '');
+    return ROUTES[h] ? h : 'home';
+  }
+  function applyRoute() {
+    var route = currentRoute();
+    var targetId = route === 'home' ? 'view-home' : ROUTES[route];
+    document.querySelectorAll('.pageview').forEach(function (v) {
+      v.classList.toggle('hidden', v.id !== targetId);
+    });
+    if (route === 'shop' && pendingFilter !== null) {
+      applyFilter(pendingFilter);
+      pendingFilter = null;
+    }
+    if (route === 'home') {
+      var anchor = location.hash.replace(/^#\/?/, '');
+      var el = anchor && document.getElementById(anchor);
+      if (el && document.getElementById('view-home').contains(el)) {
+        el.scrollIntoView();
+        return;
+      }
+      if (anchor === 'top' || anchor === '') window.scrollTo(0, 0);
+      return;
+    }
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', applyRoute);
+
   // ---------- load ----------
   renderDrawerCats();
   renderTiles();
+  renderChips();
   renderGrid();
   renderRails();
   renderCalendar();
+  applyRoute();
   if (!db) return; // config not pasted yet - page still renders, empty state shows
   db.from('apparel_settings').select('*').eq('id', 1).single().then(function (r) {
     if (r.data) {
