@@ -9,7 +9,10 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="USPS Apparel">
-<meta name="theme-color" content="#f4efe6">
+<meta name="theme-color" content="#0d0c0a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Archivo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
@@ -18,34 +21,39 @@
 
 <div class="marquee" aria-hidden="true"><div class="marquee-track" id="marquee-track"></div></div>
 
-<header class="masthead">
-  <div class="mast-top">
-    <span>Los Angeles</span>
-    <span class="mast-mid">Est. on the ground - built in LA</span>
-    <span>USPS by Sossa</span>
-  </div>
-  <h1 class="mast-title">US PACK<br>SERVICE</h1>
-  <div class="mast-sub">
-    <span class="apparel-word">A P P A R E L</span>
-    <nav class="mast-nav">
-      <a href="#shop">Shop</a>
-      <a href="#collections">Collections</a>
-      <a href="#lookbook">Lookbook</a>
-      <a href="#about">About</a>
-      <a href="#faq">FAQ</a>
-    </nav>
+<header class="topbar">
+  <a class="brand" href="#top" aria-label="US Pack Service Apparel - home">
+    <img src="logo.png" alt="US Pack Service" class="brand-logo">
+    <span class="brand-word">US PACK SERVICE <em>APPAREL</em></span>
+  </a>
+  <nav class="top-nav">
+    <a href="#shop">Shop</a>
+    <a href="#collections">Collections</a>
+    <a href="#lookbook">Lookbook</a>
+    <a href="#about">About</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <div class="top-icons">
+    <button class="icon-btn" id="top-search" aria-label="Search pieces">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7"/><line x1="16" y1="16" x2="22" y2="22"/></svg>
+    </button>
+    <a class="icon-btn ig-link" href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener" aria-label="DM us on Instagram">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.4"/><circle cx="17.6" cy="6.4" r="1.3" fill="currentColor" stroke="none"/></svg>
+    </a>
   </div>
 </header>
 
+<div id="top"></div>
+
 <section class="hero">
   <div class="hero-copy">
-    <p class="kicker">First drop loading</p>
-    <h2>Wear it<br>like you<br>mean it.</h2>
+    <p class="kicker">Los Angeles - Limited releases - No restocks</p>
+    <h2 class="slab">Wear it<br>like you<br>mean it.</h2>
     <p class="hero-text">Solid fleece, heavy tees, one graphic hit and nothing extra.
-      Limited releases, no restocks - when a piece is gone, it is gone.</p>
+      When a piece is gone, it is gone.</p>
     <div class="hero-ctas">
       <a class="btn btn-dark" href="#shop">Shop the drop</a>
-      <a class="btn btn-line" href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener">DM to order</a>
+      <a class="btn btn-line ig-link" href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener">DM to order</a>
     </div>
   </div>
   <figure class="hero-img">
@@ -54,34 +62,42 @@
   </figure>
 </section>
 
+<section id="new" class="section">
+  <h3 class="sec-title">- NEW DROPS -</h3>
+  <div class="rail" id="rail-new"></div>
+  <p class="rail-note hidden" id="new-note">Nothing flagged new right now - the full drop is below.</p>
+</section>
+
 <section id="collections" class="section">
-  <div class="section-head"><h3>Collections</h3><span class="section-note">Five lanes. That is the whole menu.</span></div>
-  <div class="tiles" id="tiles">
-    <button class="tile" data-cat="Fleece"><img src="img-sweats-set.webp" alt="Fleece sweats set"><span>Fleece</span></button>
-    <button class="tile" data-cat="Tees"><img src="img-parachute-tee.webp" alt="Parachute tee"><span>Tees</span></button>
-    <button class="tile" data-cat="Shorts"><img src="img-mesh-shorts.webp" alt="Mesh shorts"><span>Shorts</span></button>
-    <button class="tile" data-cat="Women's"><img src="img-womens-set.webp" alt="Women's set"><span>Women's</span></button>
-    <button class="tile" data-cat="Slides"><img src="img-slides.webp" alt="Slides"><span>Slides</span></button>
-  </div>
+  <h3 class="sec-title">- SHOP BY COLLECTION -</h3>
+  <div class="tiles" id="tiles"></div>
 </section>
 
 <section id="shop" class="section">
-  <div class="section-head"><h3>The Drop</h3><span class="section-note" id="drop-count"></span></div>
+  <h3 class="sec-title">- SHOP ALL -</h3>
   <div class="shop-tools">
     <div class="chips" id="chips"></div>
     <input id="search" type="search" placeholder="Search pieces..." autocomplete="off">
   </div>
+  <p class="drop-count" id="drop-count"></p>
   <div class="grid" id="grid"></div>
   <div class="empty" id="empty">
     <p class="empty-big">First drop loading</p>
     <p>Pieces land here the moment they are ready. Follow
-      <a href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener">@uspackservicela</a>
+      <a class="ig-link" href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener">@uspackservicela</a>
       so you see them first.</p>
   </div>
 </section>
 
+<section id="accessories" class="section">
+  <h3 class="sec-title">- ACCESSORIES -</h3>
+  <div class="rail" id="rail-acc"></div>
+  <p class="rail-note hidden" id="acc-note">Accessories land with the next drop - follow
+    <a class="ig-link" href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener">@uspackservicela</a> to catch them first.</p>
+</section>
+
 <section id="lookbook" class="section">
-  <div class="section-head"><h3>Lookbook</h3><span class="section-note">Front and back. No dead-center basics.</span></div>
+  <h3 class="sec-title">- LOOKBOOK -</h3>
   <div class="look-row">
     <figure><img src="img-parachute-tee.webp" alt="Parachute tee front and back"><figcaption>Parachute Tee</figcaption></figure>
     <figure><img src="img-sweats-set.webp" alt="Sweats set front and back"><figcaption>Sweats Set</figcaption></figure>
@@ -92,8 +108,19 @@
     Built like a premium wardrobe, signed USPS by Sossa.</p>
 </section>
 
+<section class="droplist-block">
+  <h3 class="sec-title light">- GET DROPS FIRST -</h3>
+  <p class="drop-sub">Join the list. New pieces hit your phone before they hit the site.</p>
+  <div class="drop-form">
+    <input id="drop-name" type="text" placeholder="Your name" autocomplete="name">
+    <input id="drop-phone" type="tel" placeholder="Phone number" autocomplete="tel" inputmode="tel">
+    <button class="btn btn-orange" id="drop-submit">Join the list</button>
+  </div>
+  <p class="drop-status" id="drop-status"></p>
+</section>
+
 <section id="about" class="section about">
-  <div class="section-head"><h3>About</h3></div>
+  <h3 class="sec-title left">- ABOUT -</h3>
   <p class="about-text" id="about-text">US Pack Service apparel is the public face of the house -
     Los Angeles streetwear cut from the same cloth as everything we run: show up, land it, sign it.
     Every piece is a limited release. No restocks, no reruns.</p>
@@ -101,21 +128,37 @@
 </section>
 
 <section id="faq" class="section">
-  <div class="section-head"><h3>FAQ</h3></div>
+  <h3 class="sec-title">- FAQ -</h3>
   <div class="faq-list">
-    <details><summary>How do I order?</summary><p>Tap any piece, then hit DM to Order - or message us on Instagram at @uspackservicela. We confirm size and availability, then send payment and shipping details.</p></details>
-    <details><summary>Do pieces restock?</summary><p>No. Every release is limited. When a size or piece sells out, that run is finished.</p></details>
-    <details><summary>What sizes do pieces come in?</summary><p>Sizes are listed on each piece. If your size is gone, DM us - we will tell you straight if anything is left.</p></details>
-    <details><summary>Do you ship?</summary><p>Yes, we ship across the US. Shipping is confirmed in DM before you pay anything.</p></details>
-    <details><summary>Can I return a piece?</summary><p>If something arrives wrong, message us on Instagram and we will make it right.</p></details>
+    <details><summary>How do I order?</summary><p>Tap any piece, then hit DM to Order - or message us direct on Instagram at @uspackservicela. We confirm your size and that the piece is still available, then send payment and shipping details. Nothing is held without payment.</p></details>
+    <details><summary>How does shipping work?</summary><p>We ship anywhere in the US. Shipping is calculated at order time based on your address and the pieces you grab, and it is confirmed with you before you pay anything.</p></details>
+    <details><summary>What is the returns policy?</summary><p>Limited drops are final sale - no returns or exchanges once a piece ships. The exception: if your piece arrives damaged, message us on Instagram with a photo and we will make it right.</p></details>
+    <details><summary>When do drops happen?</summary><p>Drops are limited releases, announced on Instagram first. Follow @uspackservicela and join the drop list above so you hear about them before they are gone. When a run sells out, it does not come back.</p></details>
   </div>
 </section>
 
 <footer class="footer">
   <div class="foot-big">US PACK SERVICE</div>
-  <div class="foot-links">
-    <a href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener">Instagram - @uspackservicela</a>
-    <a href="https://us-pack-service.uspackservicela.workers.dev" target="_blank" rel="noopener">USPS Members</a>
+  <div class="foot-grid">
+    <div class="foot-col">
+      <h5>Quick Links</h5>
+      <a href="#shop" id="foot-search">Search</a>
+      <a class="ig-link" href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener">Contact - DM on Instagram</a>
+      <a href="#faq">Shipping / Returns</a>
+      <a href="#new">New Drops</a>
+    </div>
+    <div class="foot-col">
+      <h5>Store Information</h5>
+      <p>Los Angeles - online only</p>
+      <p>Orders run through Instagram DM</p>
+      <a href="https://us-pack-service.uspackservicela.workers.dev" target="_blank" rel="noopener">USPS Members</a>
+    </div>
+    <div class="foot-col">
+      <h5>The House</h5>
+      <a href="#collections">Collections</a>
+      <a href="#lookbook">Lookbook</a>
+      <a href="#about">About</a>
+    </div>
   </div>
   <p class="foot-small">USPS by Sossa - Los Angeles - Limited releases, no restocks.</p>
 </footer>
@@ -130,7 +173,7 @@
       <div class="modal-price" id="modal-price"></div>
       <div class="modal-sizes" id="modal-sizes"></div>
       <p class="modal-details" id="modal-details"></p>
-      <a class="btn btn-dark btn-block" id="modal-dm" href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener">DM to Order</a>
+      <a class="btn btn-dark btn-block ig-link" id="modal-dm" href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener">DM to Order</a>
     </div>
   </div>
 </div>

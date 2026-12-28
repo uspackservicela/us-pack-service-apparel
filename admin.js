@@ -37,7 +37,7 @@
     if (r.data.session) { showAdmin(true); loadAll(); }
   });
 
-  function loadAll() { loadCats(); loadItems(); loadSettings(); }
+  function loadAll() { loadCats(); loadItems(); loadDroplist(); loadSettings(); }
 
   function loadCats() {
     return db.from('apparel_categories').select('*').order('sort').then(function (r) {
@@ -170,6 +170,17 @@
       });
     }
   });
+
+  // ---------- drop list (read only) ----------
+  function loadDroplist() {
+    db.from('apparel_droplist').select('*').order('created_at', { ascending: false }).then(function (r) {
+      var rows = r.data || [];
+      document.getElementById('droplist-list').innerHTML = rows.map(function (p) {
+        return '<div class="admin-item"><span><strong>' + esc(p.name || '-') + '</strong> - ' + esc(p.phone) +
+          '<br><span class="note">' + new Date(p.created_at).toLocaleString() + '</span></span></div>';
+      }).join('') || '<p class="note">Nobody on the list yet. Entries appear here when someone joins from the GET DROPS FIRST block on the site.</p>';
+    });
+  }
 
   // ---------- settings ----------
   function loadSettings() {

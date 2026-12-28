@@ -4,7 +4,15 @@
   var configured = cfg.SUPABASE_URL && cfg.SUPABASE_URL.indexOf('PASTE') !== 0;
   var db = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
-  var CATS = ['Fleece', 'Tees', 'Shorts', "Women's", 'Slides'];
+  var CATS = ['Fleece', 'Tees', 'Shorts', "Women's", 'Slides', 'Accessories'];
+  var TILE_IMG = {
+    'Fleece': 'img-sweats-set.webp',
+    'Tees': 'img-parachute-tee.webp',
+    'Shorts': 'img-mesh-shorts.webp',
+    "Women's": 'img-womens-set.webp',
+    'Slides': 'img-slides.webp',
+    'Accessories': 'img-monogram-shorts.webp'
+  };
   var ITEMS = [];
   var activeCat = 'All';
   var query = '';
@@ -36,12 +44,19 @@
       return '<button class="chip' + (c === activeCat ? ' on' : '') + '" data-chip="' + esc(c) + '">' + esc(c) + '</button>';
     }).join('');
   }
+  function renderTiles() {
+    document.getElementById('tiles').innerHTML = CATS.map(function (c) {
+      var img = TILE_IMG[c];
+      var pic = img ? '<img src="' + img + '" alt="' + esc(c) + ' collection" loading="lazy">'
+                     : '<img src="logo.png" alt="" class="tile-logo">';
+      return '<button class="tile' + (c === activeCat ? ' on' : '') + '" data-cat="' + esc(c) + '">' +
+        pic + '<span>' + esc(c) + '</span></button>';
+    }).join('');
+  }
   function setCat(c) {
     activeCat = c;
     renderChips();
-    document.querySelectorAll('.tile').forEach(function (t) {
-      t.classList.toggle('on', t.getAttribute('data-cat') === c);
-    });
+    renderTiles();
     renderGrid();
   }
   document.getElementById('chips').addEventListener('click', function (e) {
@@ -55,8 +70,16 @@
   document.getElementById('search').addEventListener('input', function (e) {
     query = e.target.value.trim().toLowerCase(); renderGrid();
   });
+  function goSearch() {
+    document.getElementById('shop').scrollIntoView({ behavior: 'smooth' });
+    setTimeout(function () { document.getElementById('search').focus({ preventScroll: true }); }, 450);
+  }
+  document.getElementById('top-search').addEventListener('click', goSearch);
+  document.getElementById('foot-search').addEventListener('click', function (e) {
+    e.preventDefault(); goSearch();
+  });
 
-  // ---------- grid ----------
+  // ---------- cards, grid, rails ----------
   function card(item) {
     var tags = '';
     if (item.sold_out) tags = '<span class="tag sold">Sold out</span>';
@@ -80,6 +103,18 @@
     document.getElementById('empty').classList.toggle('hidden', ITEMS.length > 0);
     document.getElementById('drop-count').textContent = ITEMS.length
       ? list.length + (list.length === 1 ? ' piece' : ' pieces') + ' showing' : '';
+  }
+  function byNewest(a, b) {
+    return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+  }
+  function renderRails() {
+    var flagged = ITEMS.filter(function (i) { return i.is_new; }).sort(byNewest);
+    var newList = flagged.length ? flagged : ITEMS.slice().sort(byNewest).slice(0, 8);
+    document.getElementById('rail-new').innerHTML = newList.map(card).join('');
+    document.getElementById('new-note').classList.toggle('hidden', newList.length > 0);
+    var acc = ITEMS.filter(function (i) { return i.category === 'Accessories'; }).sort(byNewest);
+    document.getElementById('rail-acc').innerHTML = acc.map(card).join('');
+    document.getElementById('acc-note').classList.toggle('hidden', acc.length > 0);
   }
 
   // ---------- modal ----------
@@ -136,21 +171,48 @@
     if (e.target === this) closeModal();
   });
 
+  // ---------- drop list ----------
+  document.getElementById('drop-submit').addEventListener('click', function () {
+    var st = document.getElementById('drop-status');
+    if (!db) { st.textContent = 'Store is not connected yet.'; return; }
+    var name = document.getElementById('drop-name').value.trim();
+    var phone = document.getElementById('drop-phone').value.trim();
+    if (!phone) { st.textContent = 'Add your phone number first.'; return; }
+    db.from('apparel_droplist').insert({ name: name, phone: phone }).then(function (r) {
+      if (r.error) st.textContent = 'Could not join: ' + r.error.message;
+      else {
+        st.textContent = 'You are on the list. Drops hit your phone first.';
+        document.getElementById('drop-name').value = '';
+        document.getElementById('drop-phone').value = '';
+      }
+    });
+  });
+
   // ---------- load ----------
   renderChips();
+  renderTiles();
   renderGrid();
+  renderRails();
   if (!db) return; // config not pasted yet - page still renders, empty state shows
   db.from('apparel_settings').select('*').eq('id', 1).single().then(function (r) {
     if (r.data) {
       if (r.data.announcement) setMarquee(r.data.announcement);
       if (r.data.about_text) document.getElementById('about-text').textContent = r.data.about_text;
+      if (r.data.instagram) {
+        var ig = 'https://ig.me/m/' + String(r.data.instagram).replace(/^@/, '');
+        document.querySelectorAll('.ig-link').forEach(function (a) { a.setAttribute('href', ig); });
+      }
     }
   });
   db.from('apparel_categories').select('*').order('sort').then(function (r) {
-    if (r.data && r.data.length) { CATS = r.data.map(function (c) { return c.name; }); renderChips(); }
+    if (r.data && r.data.length) {
+      CATS = r.data.map(function (c) { return c.name; });
+      renderChips(); renderTiles();
+    }
   });
   db.from('apparel_items').select('*').order('sort').order('created_at').then(function (r) {
     ITEMS = r.data || [];
     renderGrid();
+    renderRails();
   });
 })();
