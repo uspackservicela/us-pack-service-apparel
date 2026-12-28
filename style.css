@@ -459,6 +459,15 @@ button.cal-cell:hover{background:var(--paper2)}
 .install-notnow:hover{color:var(--ink)}
 .install-ol{margin:16px 0 18px;padding-left:24px;line-height:1.65;font-size:15.5px}
 .install-ol li{margin-bottom:6px}
+/* install guide bar (in-app browsers only: WebViews can't install) */
+.install-guide{position:fixed;left:10px;right:10px;z-index:55;
+  bottom:calc(10px + env(safe-area-inset-bottom));background:var(--bar);color:#fff;
+  border-top:3px solid var(--orange);display:flex;align-items:center;gap:10px;
+  padding:11px 8px 11px 14px;font-family:var(--sans);font-size:13.5px;font-weight:600;
+  line-height:1.45;box-shadow:0 10px 26px rgba(20,18,16,.35)}
+.install-guide-text{flex:1}
+.install-guide-x{background:transparent;border:0;color:#fff;font-family:var(--sans);
+  font-size:24px;line-height:1;cursor:pointer;padding:2px 8px}
 
 /* admin: tile card internals live with the stacked editor cards above */
 

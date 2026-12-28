@@ -757,6 +757,63 @@
   function stampInstalled() {
     try { localStorage.setItem(INSTALL_DONE, '1'); } catch (e) {}
   }
+  // ---------- in-app browser detection + install guide bar ----------
+  // Most traffic arrives from Instagram via Linktree, i.e. inside an
+  // in-app WebView - and a WebView can never install a web app, so
+  // the install sheet is useless there (its "Add to Home Screen"
+  // steps point at a Share menu the WebView does not have). In-app
+  // visitors get a slim guide bar instead, telling them to open the
+  // page in a real browser. detectInApp() names the host app from
+  // the user agent ('' = a real browser).
+  function detectInApp(ua) {
+    ua = String(ua || '');
+    if (/Instagram/i.test(ua)) return 'instagram';
+    if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return 'facebook';
+    if (/TikTok|musical_ly|BytedanceWebview/i.test(ua)) return 'tiktok';
+    if (/Snapchat/i.test(ua)) return 'snapchat';
+    if (/Twitter/i.test(ua)) return 'twitter';
+    if (/;\s*wv\)/.test(ua)) return 'webview';
+    return '';
+  }
+  function installGuideText(ua) {
+    ua = String(ua || '');
+    if (/Android/i.test(ua)) return 'Want the app? Tap \u22EE \u2192 Open in Chrome \u2014 the install button lives there.';
+    if (/iPhone|iPad|iPod/i.test(ua)) return 'Want the app? Tap \u22EF \u2192 Open in Safari \u2014 the install button lives there.';
+    return 'Want the app? Tap \u22EF (or Share) \u2192 Open in Safari / Chrome \u2014 the install button lives there.';
+  }
+  var IN_APP = detectInApp(navigator.userAgent);
+  // Dismissal is remembered for the session only - next visit in the
+  // WebView, the bar offers the way out again.
+  var GUIDE_STAMP = 'usps-apparel-guide-dismissed';
+  var guideShown = false;
+  var guideAttempts = 0;
+  function guideDismissed() {
+    try { return sessionStorage.getItem(GUIDE_STAMP) === '1'; } catch (e) { return false; }
+  }
+  function maybeShowGuide() {
+    if (guideShown || isInstalled() || guideDismissed()) return;
+    var blocked = currentRoute() !== 'home' ||
+      !document.getElementById('modal').classList.contains('hidden') ||
+      !document.getElementById('lightbox').classList.contains('hidden') ||
+      drawer.classList.contains('open') || cartDrawer.classList.contains('open');
+    if (blocked) {
+      guideAttempts++;
+      if (guideAttempts <= 3) setTimeout(maybeShowGuide, 5000);
+      return;
+    }
+    guideShown = true;
+    showGuide();
+  }
+  function showGuide() {
+    document.getElementById('install-guide-text').textContent =
+      installGuideText(navigator.userAgent);
+    document.getElementById('install-guide').classList.remove('hidden');
+  }
+  function closeGuide() {
+    try { sessionStorage.setItem(GUIDE_STAMP, '1'); } catch (e) {}
+    document.getElementById('install-guide').classList.add('hidden');
+  }
+  document.getElementById('install-guide-x').addEventListener('click', closeGuide);
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     deferredPrompt = e;
@@ -781,6 +838,7 @@
     setTimeout(function () { sheet.classList.add('hidden'); }, 320);
   }
   function maybeShowInstall() {
+    if (IN_APP) return; // WebView - guide bar only, never the sheet
     if (installShown || isInstalled() || installDismissedRecently()) return;
     var blocked = currentRoute() !== 'home' ||
       !document.getElementById('modal').classList.contains('hidden') ||
@@ -799,7 +857,10 @@
     visitCount = parseInt(localStorage.getItem(VISITS_KEY) || '0', 10) + 1;
     localStorage.setItem(VISITS_KEY, String(visitCount));
   } catch (e) {}
-  if (!isInstalled() && !installDismissedRecently()) {
+  if (IN_APP) {
+    // In-app WebView: no sheet, ever - the guide bar instead.
+    if (!isInstalled() && !guideDismissed()) setTimeout(maybeShowGuide, 1200);
+  } else if (!isInstalled() && !installDismissedRecently()) {
     if (visitCount >= 2) setTimeout(maybeShowInstall, 1500);
     else setTimeout(maybeShowInstall, 12000);
   }
