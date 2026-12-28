@@ -423,8 +423,9 @@
   // Stored as lookbook_text on the settings row, one piece per line:
   // photo link | Caption. The editor seeds ONLY from the saved rows —
   // the closet starts empty on purpose: the owner stocks it with his
-  // own designer pieces, and an empty closet keeps the whole section
-  // hidden on the home page.
+  // own designer pieces; while the closet is empty, the home page
+  // shows a 'Coming Soon' teaser in the section so it builds
+  // anticipation instead of disappearing.
   var lookRows = [];
   function parseLookbook(text) {
     var rows = [];

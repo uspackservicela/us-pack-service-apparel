@@ -975,10 +975,13 @@
   // The closet reuses the lookbook_text settings value: one piece per
   // line, photo link | Caption, where the caption carries the name,
   // size, condition and price in the owner's own words. ONLY saved
-  // rows render — there are no built-in closet pieces — and with
-  // zero saved rows the whole section stays hidden, the same way
-  // New Drops folds away. Cards reuse the rail mechanics and the
-  // [data-look] tap-to-zoom handler.
+  // rows render as pieces — there are no built-in closet pieces.
+  // The section itself always shows: with zero saved rows the rail
+  // carries ghosted "Coming Soon" teaser cards instead, so the
+  // closet builds anticipation while the owner stocks it. Real
+  // photos sit in the shared 4/5 rail frame with object-fit: cover
+  // (style.css) — framing only, the files are never touched — and
+  // [data-look] still opens the full uncropped photo.
   function parseLookbook(text) {
     var rows = [];
     String(text || '').split('\n').forEach(function (line) {
@@ -994,12 +997,18 @@
       '<img src="' + esc(r.u) + '" alt="" loading="lazy">' +
       (r.c ? '<div class="card-body"><div class="closet-cap">' + esc(r.c) + '</div></div>' : '') + '</div>';
   }
+  function closetTeaser() {
+    return '<div class="card closet-card closet-teaser">' +
+      '<div class="closet-ghost"><img src="logo.png" alt=""></div>' +
+      '<div class="card-body"><div class="closet-soon">Coming Soon</div>' +
+      '<div class="closet-soon-sub">The rotation opens soon.</div></div></div>';
+  }
   function renderCloset(text) {
     var rows = parseLookbook(text);
-    var sec = document.getElementById('closet');
-    if (!rows.length) { sec.classList.add('hidden'); return; }
-    document.getElementById('closet-row').innerHTML = rows.map(closetCard).join('');
-    sec.classList.remove('hidden');
+    document.getElementById('closet-row').innerHTML = rows.length ?
+      rows.map(closetCard).join('') :
+      closetTeaser() + closetTeaser() + closetTeaser();
+    document.getElementById('closet').classList.remove('hidden');
   }
 
   // ---------- hero photo (owner-managed in the admin) ----------
