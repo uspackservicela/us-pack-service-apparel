@@ -30,10 +30,10 @@
 
   <div id="admin-panel" class="hidden">
     <div class="dash" id="dash">
-      <div class="dash-cell"><span class="dash-num" id="dash-items">-</span><span class="dash-label">Items</span></div>
-      <div class="dash-cell"><span class="dash-num" id="dash-cats">-</span><span class="dash-label">Categories</span></div>
-      <div class="dash-cell"><span class="dash-num" id="dash-messages">-</span><span class="dash-label">Messages</span></div>
-      <div class="dash-cell"><span class="dash-num" id="dash-emails">-</span><span class="dash-label">Email list</span></div>
+      <div class="dash-cell" data-goto="sec-items" role="button" tabindex="0"><span class="dash-num" id="dash-items">-</span><span class="dash-label">Items</span></div>
+      <div class="dash-cell" data-goto="sec-tiles" role="button" tabindex="0"><span class="dash-num" id="dash-cats">-</span><span class="dash-label">Categories</span></div>
+      <div class="dash-cell" data-goto="sec-messages" role="button" tabindex="0"><span class="dash-num" id="dash-messages">-</span><span class="dash-label">Messages</span></div>
+      <div class="dash-cell" data-goto="sec-emails" role="button" tabindex="0"><span class="dash-num" id="dash-emails">-</span><span class="dash-label">Email list</span></div>
       <a class="dash-view" href="index.html" target="_blank" rel="noopener">View site</a>
     </div>
     <p id="status"></p>
@@ -63,13 +63,13 @@
       <button class="btn btn-line" id="item-clear" style="margin-top:14px">Clear form</button>
     </div>
 
-    <h2>Your pieces</h2>
+    <h2 id="sec-items">Your pieces</h2>
     <div id="items-list"></div>
 
-    <h2>Messages</h2>
+    <h2 id="sec-messages">Messages</h2>
     <div id="messages-list"></div>
 
-    <h2>Email list</h2>
+    <h2 id="sec-emails">Email list</h2>
     <div id="emails-list"></div>
 
     <h2>Site details</h2>
@@ -95,7 +95,7 @@
       <button class="btn btn-dark" id="look-save" style="margin-top:14px">Save lookbook</button>
     </div>
 
-    <h2>Collection tiles</h2>
+    <h2 id="sec-tiles">Collection tiles</h2>
     <div class="panel">
       <p class="note" style="margin-top:0">The six collection photos on the home page. Left alone, each one follows your newest piece in that collection automatically. Pin your own photo to a collection and it stays put until you clear it.</p>
       <div id="tile-rows"></div>
@@ -104,7 +104,7 @@
 
     <h2>Drop calendar</h2>
     <div class="panel">
-      <p class="note" style="margin-top:0">Drop days get the orange dot on the calendar on the site. One row per drop day: pick the date, name the drop.</p>
+      <p class="note" style="margin-top:0">Pick a day, then name the drop in your own words. On the site, that day gets an orange dot — when someone taps it, they see exactly what you wrote here.</p>
       <div id="drop-rows"></div>
       <button class="btn btn-line btn-small" id="drop-add" style="margin-top:10px">Add a drop day</button>
       <br>

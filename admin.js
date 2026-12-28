@@ -41,6 +41,32 @@
     if (r.data.session) { showAdmin(true); loadAll(); }
   });
 
+  // ---------- dashboard navigation ----------
+  // The stat boxes are shortcuts: tapping one scrolls to its section
+  // and flashes it so it is obvious where you landed.
+  function flashSection(h) {
+    var targets = [h];
+    if (h.nextElementSibling) targets.push(h.nextElementSibling);
+    targets.forEach(function (t) { t.classList.remove('sec-flash'); });
+    void h.offsetWidth; // restart the animation on repeat taps
+    targets.forEach(function (t) { t.classList.add('sec-flash'); });
+    setTimeout(function () {
+      targets.forEach(function (t) { t.classList.remove('sec-flash'); });
+    }, 1600);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.dash-cell[data-goto]'), function (cell) {
+    function go() {
+      var h = document.getElementById(cell.getAttribute('data-goto'));
+      if (!h) return;
+      h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      flashSection(h);
+    }
+    cell.addEventListener('click', go);
+    cell.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); }
+    });
+  });
+
   function loadAll() { loadCats(); loadItems(); loadMessages(); loadEmails(); loadSettings(); }
 
   function loadCats() {
@@ -226,11 +252,18 @@
   }
   function renderLookRows() {
     document.getElementById('look-rows').innerHTML = lookRows.map(function (r, i) {
-      return '<div class="edit-row">' +
-        '<img class="edit-thumb" src="' + esc(r.u) + '" alt="">' +
+      var thumb = r.u
+        ? '<a class="card-thumb" href="' + esc(r.u) + '" target="_blank" rel="noopener">' +
+          '<img class="edit-thumb-lg" src="' + esc(r.u) + '" alt=""></a>'
+        : '<div class="edit-thumb-lg thumb-empty">No photo yet</div>';
+      return '<div class="edit-card look-card">' + thumb +
+        '<div class="card-fields">' +
+        '<label>Photo link — you don\'t need to type here; uploading a photo fills it in</label>' +
         '<input type="text" data-look-url="' + i + '" value="' + esc(r.u) + '" placeholder="Photo link (or upload below)">' +
+        '<label>Caption</label>' +
         '<input type="text" data-look-cap="' + i + '" value="' + esc(r.c) + '" placeholder="Caption">' +
-        '<button type="button" class="btn btn-small btn-danger" data-look-del="' + i + '">Delete</button></div>';
+        '<button type="button" class="btn btn-danger card-btn" data-look-del="' + i + '">Delete this photo</button>' +
+        '</div></div>';
     }).join('') || '<p class="note">No lookbook photos yet - add a row or upload a photo.</p>';
   }
   document.getElementById('look-rows').addEventListener('input', function (e) {
@@ -332,21 +365,26 @@
     box.innerHTML = TILE_CATS.map(function (c) {
       var eff = effectiveTile(c);
       var pinned = !!tilePins[canonTileCat(c)];
-      return '<div class="edit-row tile-row">' +
-        '<img class="edit-thumb" src="' + esc(eff.u) + '" alt="">' +
-        '<span class="tile-meta"><strong>' + esc(c) + '</strong><br>' +
-        '<span class="note">' + eff.how + '</span></span>' +
+      var thumb = eff.u
+        ? '<a class="card-thumb" href="' + esc(eff.u) + '" target="_blank" rel="noopener">' +
+          '<img class="edit-thumb-lg" src="' + esc(eff.u) + '" alt=""></a>'
+        : '<div class="edit-thumb-lg thumb-empty">No photo yet</div>';
+      return '<div class="edit-card tile-card">' + thumb +
+        '<div class="card-fields">' +
+        '<div class="tile-cat">' + esc(c) + '</div>' +
+        '<p class="tile-source">' + eff.how + '</p>' +
+        '<label>Pin your own photo to this collection</label>' +
         '<input type="file" accept="image/*">' +
-        '<button type="button" class="btn btn-small btn-line" data-tile-pin="' + esc(c) + '">Pin photo</button>' +
-        (pinned ? '<button type="button" class="btn btn-small btn-danger" data-tile-clear="' + esc(c) + '">Clear</button>' : '') +
-        '</div>';
+        '<button type="button" class="btn btn-line card-btn" data-tile-pin="' + esc(c) + '">Pin this photo</button>' +
+        (pinned ? '<button type="button" class="btn btn-danger card-btn" data-tile-clear="' + esc(c) + '">Clear pin — back to automatic</button>' : '') +
+        '</div></div>';
     }).join('');
   }
   document.getElementById('tile-rows').addEventListener('click', function (e) {
     var pin = e.target.getAttribute('data-tile-pin');
     var clear = e.target.getAttribute('data-tile-clear');
     if (pin !== null) {
-      var row = e.target.closest('.tile-row');
+      var row = e.target.closest('.tile-card');
       var input = row ? row.querySelector('input[type="file"]') : null;
       if (!input || !input.files || !input.files.length) {
         say('Pick a photo for ' + pin + ' first, then tap Pin photo.');
@@ -397,10 +435,12 @@
   }
   function renderDropRows() {
     document.getElementById('drop-rows').innerHTML = dropRows.map(function (r, i) {
-      return '<div class="edit-row">' +
+      return '<div class="edit-card drop-card">' +
+        '<label>Drop day</label>' +
         '<input type="date" data-drop-date="' + i + '" value="' + esc(r.d) + '">' +
-        '<input type="text" data-drop-label="' + i + '" value="' + esc(r.label) + '" placeholder="Label - e.g. Drop 002: Fleece">' +
-        '<button type="button" class="btn btn-small btn-danger" data-drop-del="' + i + '">Delete</button></div>';
+        '<label>What drops that day</label>' +
+        '<input type="text" data-drop-label="' + i + '" value="' + esc(r.label) + '" placeholder="What drops that day — e.g. Green Hoodie + Monogram Shorts">' +
+        '<button type="button" class="btn btn-danger card-btn" data-drop-del="' + i + '">Delete this drop day</button></div>';
     }).join('') || '<p class="note">No drop days yet - add one below.</p>';
   }
   document.getElementById('drop-rows').addEventListener('input', function (e) {

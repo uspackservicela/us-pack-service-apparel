@@ -374,7 +374,10 @@ button.cal-cell:hover{background:var(--paper2)}
 .modal-actions .btn:disabled{opacity:.55;cursor:default}
 
 /* admin */
-.admin-wrap{max-width:860px;margin:0 auto;padding:22px 16px 60px}
+.admin-wrap{max-width:860px;width:100%;margin:0 auto;padding:22px 16px 60px;overflow-x:hidden}
+.admin-wrap .panel,.admin-wrap input,.admin-wrap select,.admin-wrap textarea,
+.admin-wrap button,.admin-wrap img,.admin-wrap a{max-width:100%}
+.admin-wrap input[type="file"]{max-width:100%;min-width:0}
 .admin-wrap h1{font-family:Arial Black,Arial,sans-serif;font-weight:900;text-transform:uppercase;font-size:clamp(28px,6vw,44px)}
 .admin-wrap h2{font-family:Arial,Helvetica,sans-serif;font-weight:900;text-transform:uppercase;font-size:17px;margin:26px 0 10px}
 .panel{background:#fff;border:2px solid var(--line);padding:16px}
@@ -389,8 +392,9 @@ button.cal-cell:hover{background:var(--paper2)}
 .btn-small{padding:8px 13px;font-size:11px}
 .note{font-size:13px;color:var(--ink2);font-style:italic}
 #status{font-family:Arial,Helvetica,sans-serif;font-weight:700;margin:12px 0;min-height:20px}
-.admin-item{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;
+.admin-item{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;
   border:2px solid var(--line);padding:10px 12px;margin-bottom:8px;font-family:Arial,Helvetica,sans-serif;font-size:14px}
+.admin-item>span{min-width:0;overflow-wrap:anywhere}
 .dash{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;margin:16px 0 4px}
 .dash-cell{background:#fff;border:2px solid var(--line);padding:10px 14px;display:flex;
   flex-direction:column;justify-content:center;min-width:88px}
@@ -400,11 +404,29 @@ button.cal-cell:hover{background:var(--paper2)}
 .dash-view{margin-left:auto;align-self:center;font-family:Arial,Helvetica,sans-serif;font-weight:900;
   font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);text-decoration:none;
   border:2px solid var(--ink);padding:10px 14px;background:#fff}
-.edit-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
-.panel .edit-row input{width:auto;flex:1;min-width:0;padding:9px;font-size:14px}
-.panel .edit-row input[type="date"]{flex:0 1 168px}
-.edit-thumb{width:46px;height:46px;object-fit:cover;border:2px solid var(--line);
-  background:var(--paper2);flex:0 0 46px}
+.dash-cell[data-goto]{cursor:pointer}
+.dash-cell[data-goto]:hover,.dash-cell[data-goto]:focus-visible{background:var(--paper2);outline:none}
+.sec-flash{animation:secflash 1.6s ease}
+@keyframes secflash{0%,55%{box-shadow:0 0 0 3px var(--orange)}100%{box-shadow:0 0 0 0 rgba(232,100,30,0)}}
+/* admin: stacked editor cards (lookbook / tiles / drop calendar) */
+.edit-card{background:var(--paper);border:2px solid var(--line);padding:14px;margin-bottom:12px}
+.edit-card .card-thumb{display:block;width:fit-content;max-width:100%}
+.edit-thumb-lg{display:block;width:190px;max-width:100%;height:auto;max-height:230px;object-fit:cover;
+  border:2px solid var(--line);background:var(--paper2)}
+.thumb-empty{padding:34px 12px;text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:13px;
+  font-weight:700;color:var(--ink2)}
+.edit-card .card-fields{min-width:0}
+.edit-card .card-fields label:first-child{margin-top:12px}
+.card-btn{display:block;width:100%;margin-top:10px;text-align:center}
+.tile-cat{font-family:Arial,Helvetica,sans-serif;font-weight:900;font-size:20px;
+  text-transform:uppercase;letter-spacing:.03em;margin-top:12px;line-height:1.15}
+.tile-source{font-family:Arial,Helvetica,sans-serif;font-size:14px;color:var(--ink2);margin-top:3px}
+@media(min-width:640px){
+  .look-card,.tile-card{display:flex;gap:16px;align-items:flex-start}
+  .look-card .card-fields,.tile-card .card-fields{flex:1 1 auto}
+  .edit-card .card-fields label:first-child,.tile-cat{margin-top:0}
+  .edit-thumb-lg{width:200px;flex:0 0 auto}
+}
 /* install sheet ("Get the app") */
 .install-backdrop{position:fixed;inset:0;background:rgba(10,9,7,.6);z-index:84}
 .install-sheet{position:fixed;left:0;right:0;bottom:0;z-index:85;background:var(--paper);
@@ -431,10 +453,7 @@ button.cal-cell:hover{background:var(--paper2)}
 .install-ol{margin:16px 0 18px;padding-left:24px;line-height:1.65;font-size:15.5px}
 .install-ol li{margin-bottom:6px}
 
-/* admin: collection tile rows */
-.tile-meta{flex:1 1 130px;min-width:120px;font-family:Arial,Helvetica,sans-serif;font-size:14px}
-.panel .tile-row{flex-wrap:wrap}
-.panel .tile-row input[type="file"]{flex:1 1 170px}
+/* admin: tile card internals live with the stacked editor cards above */
 
 .thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
 .thumb{position:relative;width:74px;height:74px;border:2px solid var(--line);background:var(--paper2)}
