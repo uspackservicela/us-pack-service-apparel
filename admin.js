@@ -282,7 +282,7 @@
       setDash('dash-items', items.length);
       document.getElementById('items-list').innerHTML = items.map(function (i) {
         return '<div class="admin-item"><span><strong>' + esc(i.name) + '</strong> ' + esc(i.price || '') +
-          '<br><span class="note">' + esc(i.category || '') + (i.sold_out ? ' - SOLD OUT' : '') + (i.is_new ? ' - NEW' : '') + '</span></span>' +
+          '<br><span class="note">' + esc(i.category || '') + (i.sold_out ? ' - SOLD OUT' : '') + (i.is_new ? ' - NEW' : '') + ((i.variants && i.variants.length) ? ' - ' + i.variants.length + ' COLORS' : '') + '</span></span>' +
           '<span><button class="btn btn-small btn-line" data-edit="' + i.id + '">Edit</button> ' +
           '<button class="btn btn-small btn-danger" data-del="' + i.id + '">Delete</button></span></div>';
       }).join('') || '<p class="note">No pieces yet - add your first one above.</p>';

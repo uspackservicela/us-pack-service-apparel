@@ -84,7 +84,18 @@
     });
   }
   function mediaOf(item) { return (item.media && item.media.length) ? item.media : []; }
+  // Colorways live on the item as variants: [{label, image}, ...].
+  // One listing per design - the colors are options inside it, not
+  // separate listings. Guarded: items saved before the variants
+  // column existed simply have no colors.
+  function variantsOf(item) {
+    var v = (item && item.variants) || [];
+    if (!Array.isArray(v)) return [];
+    return v.filter(function (x) { return x && x.label && x.image; });
+  }
   function coverOf(item) {
+    var vs = variantsOf(item);
+    if (vs.length) return vs[0].image;
     var img = mediaOf(item).filter(function (m) { return m.t === 'img'; })[0];
     return img ? img.u : '';
   }
@@ -184,14 +195,22 @@
     saveCart();
     renderCart();
   }
-  function addToCart(item, size, qty) {
+  function addToCart(item, size, qty, color) {
     size = size || '';
+    color = color || '';
     qty = Math.max(1, Math.min(9, qty || 1));
     var found = cart.filter(function (l) {
-      return String(l.id) === String(item.id) && (l.size || '') === size;
+      return String(l.id) === String(item.id) && (l.size || '') === size && (l.color || '') === color;
     })[0];
     if (found) found.qty += qty;
-    else cart.push({ id: item.id, name: item.name, price: priceNum(item.price), size: size, qty: qty, image: coverOf(item) });
+    else {
+      var img = coverOf(item);
+      if (color) {
+        var v = variantsOf(item).filter(function (x) { return x.label === color; })[0];
+        if (v) img = v.image;
+      }
+      cart.push({ id: item.id, name: item.name, price: priceNum(item.price), size: size, color: color, qty: qty, image: img });
+    }
     saveCart();
     renderCart();
   }
@@ -203,7 +222,7 @@
     box.innerHTML = cart.map(function (l, i) {
       var thumb = l.image ? '<img class="cart-thumb" src="' + esc(l.image) + '" alt="">'
                           : '<img class="cart-thumb" src="logo.png" alt="">';
-      var meta = (l.size ? 'Size ' + esc(l.size) + ' - ' : '') + fmtPrice(l.price);
+      var meta = (l.color ? 'Color ' + esc(l.color) + ' - ' : '') + (l.size ? 'Size ' + esc(l.size) + ' - ' : '') + fmtPrice(l.price);
       return '<div class="cart-line">' + thumb +
         '<div class="cart-info"><div class="cart-name">' + esc(l.name) + '</div>' +
         '<div class="cart-meta">' + meta + '</div>' +
@@ -248,7 +267,8 @@
   function buildOrderText() {
     var lines = ['USPS APPAREL ORDER:'];
     cart.forEach(function (l) {
-      lines.push(l.qty + 'x ' + l.name + (l.size ? ' (Size ' + l.size + ')' : '') +
+      lines.push(l.qty + 'x ' + l.name + (l.color ? ' \u2014 ' + l.color : '') +
+        (l.size ? ' \u2014 ' + l.size : '') +
         ' - ' + fmtPrice(priceNum(l.price) * l.qty));
     });
     lines.push('Total: ' + fmtPrice(cartTotal()));
@@ -392,9 +412,11 @@
     var cover = coverOf(item);
     var photo = cover ? '<img src="' + esc(cover) + '" alt="" loading="lazy">'
       : '<div class="no-photo"><img src="logo.png" alt=""></div>';
+    var vcount = variantsOf(item).length;
     return '<div class="card" data-item="' + item.id + '">' + tags + photo +
       '<div class="card-body"><div class="card-name">' + esc(item.name) + '</div>' +
       (item.price ? '<div class="card-price">' + esc(item.price) + '</div>' : '') +
+      (vcount > 1 ? '<div class="card-colors">+' + vcount + ' colors</div>' : '') +
       (item.category ? '<div class="card-cat">' + esc(item.category) + '</div>' : '') +
       '</div></div>';
   }
@@ -402,7 +424,7 @@
     var list = ITEMS.filter(function (i) {
       if (onlyNew && !i.is_new) return false;
       if (activeCat !== 'All' && canonCat(i.category) !== activeCat) return false;
-      if (query && (i.name + ' ' + (i.category || '') + ' ' + (i.details || '')).toLowerCase().indexOf(query) === -1) return false;
+      if (query && (i.name + ' ' + (i.category || '') + ' ' + (i.details || '') + ' ' + variantsOf(i).map(function (v) { return v.label; }).join(' ')).toLowerCase().indexOf(query) === -1) return false;
       return true;
     });
     document.getElementById('grid').innerHTML = list.map(card).join('');
@@ -495,6 +517,7 @@
   var curIdx = 0;
   var curItem = null;
   var curSize = null;
+  var curColor = null;
   var curQty = 1;
   function sizeList(item) {
     if (!item || !item.sizes || /one\s*size/i.test(String(item.sizes))) return [];
@@ -513,6 +536,19 @@
     if (th) for (var j = 0; j < th.children.length; j++) th.children[j].classList.toggle('on', j === curIdx);
     var z = document.getElementById('mzoom');
     if (z) z.style.display = (curMedia[curIdx] && curMedia[curIdx].t === 'img') ? 'flex' : 'none';
+    // Colorway pieces: the slides ARE the colors, so whichever slide
+    // is showing is the selected color - keep the chips in step.
+    var vs = variantsOf(curItem);
+    if (vs.length && vs[curIdx]) {
+      curColor = vs[curIdx].label;
+      var cc = document.getElementById('modal-colors');
+      if (cc) for (var k = 0; k < cc.children.length; k++) {
+        var ci = cc.children[k].getAttribute ? cc.children[k].getAttribute('data-color') : null;
+        if (ci !== null && ci !== undefined) {
+          cc.children[k].classList.toggle('on', parseInt(ci, 10) === curIdx);
+        }
+      }
+    }
   }
   function goSlide(idx) {
     var track = document.getElementById('mtrack'); if (!track) return;
@@ -521,8 +557,14 @@
     syncModalUI();
   }
   function openModal(item) {
-    curMedia = mediaOf(item);
+    curItem = item; // set first: syncModalUI reads it during setup
+    var vs = variantsOf(item);
+    // Colorway pieces get one slide per color, so tapping a color
+    // and swiping the photos are the same gesture. The first color
+    // is preselected.
+    curMedia = vs.length ? vs.map(function (v) { return { t: 'img', u: v.image }; }) : mediaOf(item);
     curIdx = 0;
+    curColor = vs.length ? vs[0].label : null;
     var media = curMedia;
     var slides = media.map(function (m) {
       return m.t === 'vid'
@@ -540,7 +582,7 @@
           ? '<span class="mthumb-vid">&#9654;</span>'
           : '<img src="' + esc(m.u) + '" alt="">';
         return '<button class="mthumb' + (i === 0 ? ' on' : '') + '" data-thumb="' + i + '">' + pic +
-          '<span class="mthumb-label">' + angleLabel(i) + '</span></button>';
+          '<span class="mthumb-label">' + (vs.length ? esc(vs[i].label) : angleLabel(i)) + '</span></button>';
       }).join('') + '</div>';
     }
     document.getElementById('modal-media').innerHTML =
@@ -589,6 +631,15 @@
     } else {
       szEl.innerHTML = '';
     }
+    var colEl = document.getElementById('modal-colors');
+    colEl.classList.remove('need');
+    if (vs.length > 1) {
+      colEl.innerHTML = '<span class="size-label">Color:</span>' + vs.map(function (v, i) {
+        return '<button class="size-chip' + (i === 0 ? ' on' : '') + '" data-color="' + i + '">' + esc(v.label) + '</button>';
+      }).join('');
+    } else {
+      colEl.innerHTML = '';
+    }
     document.getElementById('modal-error').classList.add('hidden');
     var addBtn = document.getElementById('modal-add');
     addBtn.disabled = !!item.sold_out;
@@ -630,6 +681,15 @@
     document.getElementById('modal-error').classList.add('hidden');
     document.getElementById('modal-sizes').classList.remove('need');
   });
+  document.getElementById('modal-colors').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-color]'); if (!b) return;
+    var idx = parseInt(b.getAttribute('data-color'), 10);
+    var vs = variantsOf(curItem);
+    if (vs[idx]) curColor = vs[idx].label;
+    document.getElementById('modal-error').classList.add('hidden');
+    document.getElementById('modal-colors').classList.remove('need');
+    goSlide(idx);
+  });
   function setQty(n) {
     curQty = Math.max(1, Math.min(9, n));
     document.getElementById('qty-num').textContent = String(curQty);
@@ -638,6 +698,13 @@
   document.getElementById('qty-plus').addEventListener('click', function () { setQty(curQty + 1); });
   document.getElementById('modal-add').addEventListener('click', function () {
     if (!curItem || curItem.sold_out) return;
+    if (variantsOf(curItem).length && !curColor) {
+      var cerr = document.getElementById('modal-error');
+      cerr.textContent = 'Pick a color first';
+      cerr.classList.remove('hidden');
+      document.getElementById('modal-colors').classList.add('need');
+      return;
+    }
     if (sizeList(curItem).length && !curSize) {
       var err = document.getElementById('modal-error');
       err.textContent = 'Pick a size first';
@@ -645,7 +712,7 @@
       document.getElementById('modal-sizes').classList.add('need');
       return;
     }
-    addToCart(curItem, curSize, curQty);
+    addToCart(curItem, curSize, curQty, curColor);
     var btn = this;
     btn.disabled = true;
     btn.textContent = 'Added';
