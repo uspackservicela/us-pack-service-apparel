@@ -469,6 +469,21 @@ button.cal-cell:hover{background:var(--paper2)}
 .install-guide-x{background:transparent;border:0;color:#fff;font-family:var(--sans);
   font-size:24px;line-height:1;cursor:pointer;padding:2px 8px}
 
+/* back-to-top bubble - dark circle, thin orange ring, drawn chevron.
+   Sits bottom-right above content but under the drawers/modal/lightbox;
+   when the install guide bar is up it stacks above the bar instead of
+   colliding with it (.above-guide is toggled from app.js). */
+.top-bubble{position:fixed;right:14px;z-index:50;
+  bottom:calc(16px + env(safe-area-inset-bottom));
+  width:48px;height:48px;border-radius:50%;background:var(--bar);
+  border:2px solid var(--orange);color:var(--orange2);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  box-shadow:0 8px 22px rgba(20,18,16,.35);-webkit-tap-highlight-color:transparent;
+  opacity:0;transform:translateY(14px);pointer-events:none;
+  transition:opacity .25s ease,transform .25s ease,bottom .25s ease}
+.top-bubble.show{opacity:1;transform:translateY(0);pointer-events:auto}
+.top-bubble.above-guide{bottom:calc(88px + env(safe-area-inset-bottom))}
+
 /* admin: tile card internals live with the stacked editor cards above */
 
 .thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}

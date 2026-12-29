@@ -808,12 +808,38 @@
     document.getElementById('install-guide-text').textContent =
       installGuideText(navigator.userAgent);
     document.getElementById('install-guide').classList.remove('hidden');
+    updateTopBubble();
   }
   function closeGuide() {
     try { sessionStorage.setItem(GUIDE_STAMP, '1'); } catch (e) {}
     document.getElementById('install-guide').classList.add('hidden');
+    updateTopBubble();
   }
   document.getElementById('install-guide-x').addEventListener('click', closeGuide);
+
+  // ---------- back-to-top bubble ----------
+  // House-style bubble, bottom right: fades/slides in once the visitor
+  // has scrolled ~600px, hides again near the top, and smooth-scrolls
+  // back up on tap. While the install guide bar is visible the bubble
+  // stacks above it (.above-guide) so the two never collide; the cart
+  // and menu drawers ride at a higher z-index and cover it when open.
+  var TOP_BUBBLE_AT = 600;
+  function topBubbleVisible(scrollY) { return scrollY > TOP_BUBBLE_AT; }
+  function updateTopBubble() {
+    var bubble = document.getElementById('top-bubble');
+    if (!bubble) return;
+    var y = window.scrollY || window.pageYOffset || 0;
+    bubble.classList.toggle('show', topBubbleVisible(y));
+    var guide = document.getElementById('install-guide');
+    var guideUp = !!guide && !guide.classList.contains('hidden');
+    bubble.classList.toggle('above-guide', guideUp);
+  }
+  document.getElementById('top-bubble').addEventListener('click', function () {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  window.addEventListener('scroll', updateTopBubble, { passive: true });
+  updateTopBubble();
+  // ---------- end back-to-top bubble ----------
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     deferredPrompt = e;

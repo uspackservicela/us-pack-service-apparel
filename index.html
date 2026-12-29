@@ -13,9 +13,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Archivo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style.css?v=28">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=27"></script>
+<script src="config.js?v=28"></script>
 </head>
 <body>
 
@@ -319,12 +319,17 @@
   </div>
 </div>
 
+<!-- BACK-TO-TOP BUBBLE - house style, appears after ~600px of scroll -->
+<button class="top-bubble" id="top-bubble" type="button" aria-label="Back to top">
+  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 15.5 L12 7.5 L20 15.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
+
 <!-- INSTALL GUIDE BAR - in-app browsers only (WebViews can't install) -->
 <div class="install-guide hidden" id="install-guide" role="note">
   <span class="install-guide-text" id="install-guide-text"></span>
   <button class="install-guide-x" id="install-guide-x" aria-label="Dismiss">&times;</button>
 </div>
 
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>
