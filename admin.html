@@ -7,9 +7,9 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="admin-icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Apparel Admin">
-<link rel="stylesheet" href="style.css?v=29">
+<link rel="stylesheet" href="style.css?v=30">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=29"></script>
+<script src="config.js?v=30"></script>
 </head>
 <body>
 <div class="admin-wrap">
@@ -57,6 +57,10 @@
       <label>Photos + videos (one pick - the order you pick them is the order they show)</label>
       <input id="item-media" type="file" accept="image/*,video/*" multiple>
       <div class="thumbs" id="media-current"></div>
+      <label>Colors (optional)</label>
+      <p class="note" style="margin-top:0">Only for the SAME piece in more than one color - the colors live inside the one listing, and the shopper picks on the piece's page. The first color is the cover photo. For each color: name it, then pick one of the piece's photos above, paste a photo link, or upload a new photo. Leave this empty for a one-color piece.</p>
+      <div id="variant-rows"></div>
+      <button type="button" class="btn btn-line btn-small" id="variant-add" style="margin-top:10px">Add a color</button>
       <label class="check"><input type="checkbox" id="item-new"> Mark as NEW</label>
       <label class="check"><input type="checkbox" id="item-sold"> Sold out</label>
       <label>Sort order (lower shows first)</label>
@@ -181,6 +185,6 @@
     </div>
   </div>
 </div>
-<script src="admin.js?v=29"></script>
+<script src="admin.js?v=30"></script>
 </body>
 </html>

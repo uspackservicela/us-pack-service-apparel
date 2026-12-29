@@ -433,8 +433,8 @@ button.cal-cell:hover{background:var(--paper2)}
   text-transform:uppercase;letter-spacing:.03em;margin-top:12px;line-height:1.15}
 .tile-source{font-family:Arial,Helvetica,sans-serif;font-size:14px;color:var(--ink2);margin-top:3px}
 @media(min-width:640px){
-  .look-card,.tile-card{display:flex;gap:16px;align-items:flex-start}
-  .look-card .card-fields,.tile-card .card-fields{flex:1 1 auto}
+  .look-card,.tile-card,.var-card{display:flex;gap:16px;align-items:flex-start}
+  .look-card .card-fields,.tile-card .card-fields,.var-card .card-fields{flex:1 1 auto}
   .edit-card .card-fields label:first-child,.tile-cat{margin-top:0}
   .edit-thumb-lg{width:200px;flex:0 0 auto}
 }

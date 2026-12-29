@@ -203,6 +203,9 @@
       return '<span class="thumb">' + inner +
         '<button type="button" data-rm="' + i + '" aria-label="Remove">&times;</button></span>';
     }).join('');
+    // The color editor's photo pickers list these photos - keep
+    // them in step whenever the piece's photos change.
+    if (typeof renderVariantRows === 'function') renderVariantRows();
   }
   document.getElementById('media-current').addEventListener('click', function (e) {
     var rm = e.target.getAttribute('data-rm');
@@ -210,6 +213,138 @@
     editMedia.splice(parseInt(rm, 10), 1);
     renderThumbs();
   });
+
+  // ---------- item colors (variants) ----------
+  // The storefront reads item.variants as [{label, image}, ...]:
+  // one listing per design, the colors are options inside it. The
+  // first color's photo is the shop-grid cover, and on the piece's
+  // page the photos ARE the colors. This editor is where colors are
+  // written - before it existed they could only be set by a SQL
+  // paste, and saving a piece here simply left them untouched.
+  // A color's photo is a plain link, the same kind the storefront
+  // puts in an <img src>: one of the piece's own photos (picked from
+  // the list, which is fed by the Photos picker above), a pasted
+  // link, or a new photo uploaded from the color row itself - that
+  // upload also joins the piece's photos.
+  var editVariants = [];
+  function variantsFromItem(item) {
+    var v = (item && item.variants) || [];
+    if (!Array.isArray(v)) return [];
+    return v.map(function (x) {
+      return { label: (x && x.label) || '', image: (x && x.image) || '' };
+    });
+  }
+  // Rows become the saved variants: order is kept (first row is the
+  // cover), names and links are trimmed, and a row missing either
+  // its name or its photo is skipped - the storefront would ignore
+  // it anyway. No complete rows = variants [], and the piece shows
+  // with no color picker.
+  function collectVariants(rows) {
+    var out = [];
+    (rows || []).forEach(function (r) {
+      var label = String((r && r.label) || '').trim();
+      var image = String((r && r.image) || '').trim();
+      if (label && image) out.push({ label: label, image: image });
+    });
+    return out;
+  }
+  function variantPhotoOptions(current) {
+    var seen = {};
+    var opts = ['<option value="">- pick a photo -</option>'];
+    editMedia.forEach(function (m, i) {
+      if (m.t !== 'img' || !m.u || seen[m.u]) return;
+      seen[m.u] = true;
+      opts.push('<option value="' + esc(m.u) + '"' + (m.u === current ? ' selected' : '') +
+        '>Photo ' + (i + 1) + ' - ' + esc(m.u.split('/').pop()) + '</option>');
+    });
+    if (current && !seen[current]) {
+      opts.push('<option value="' + esc(current) + '" selected>Current color photo - ' +
+        esc(current.split('/').pop()) + '</option>');
+    }
+    return opts.join('');
+  }
+  function renderVariantRows() {
+    var box = document.getElementById('variant-rows');
+    if (!box) return;
+    box.innerHTML = editVariants.map(function (v, i) {
+      var thumb = v.image
+        ? '<a class="card-thumb" href="' + esc(v.image) + '" target="_blank" rel="noopener">' +
+          '<img class="edit-thumb-lg" src="' + esc(v.image) + '" alt=""></a>'
+        : '<div class="edit-thumb-lg thumb-empty">No photo yet</div>';
+      return '<div class="edit-card var-card">' + thumb +
+        '<div class="card-fields">' +
+        '<p class="tile-source">Color ' + (i + 1) + (i === 0 ? ' - cover photo' : '') + '</p>' +
+        '<label>Color name</label>' +
+        '<input type="text" data-var-label="' + i + '" value="' + esc(v.label) + '" placeholder="Color name - e.g. Rust">' +
+        '<label>Photo link - you don\'t need to type here; picking or uploading fills it in</label>' +
+        '<input type="text" data-var-image="' + i + '" value="' + esc(v.image) + '" placeholder="Photo link (or pick / upload below)">' +
+        '<label>Use one of this piece\'s photos</label>' +
+        '<select data-var-pick="' + i + '">' + variantPhotoOptions(v.image) + '</select>' +
+        '<input type="file" accept="image/*" data-var-file="' + i + '">' +
+        '<button type="button" class="btn btn-line card-btn" data-var-upload="' + i + '">Upload + use this photo</button>' +
+        '<button type="button" class="btn btn-danger card-btn" data-var-del="' + i + '">Remove this color</button>' +
+        '</div></div>';
+    }).join('') || '<p class="note">No colors - this piece shows as a single color.</p>';
+  }
+  document.getElementById('variant-rows').addEventListener('input', function (e) {
+    var li = e.target.getAttribute('data-var-label');
+    var ii = e.target.getAttribute('data-var-image');
+    if (li !== null) editVariants[parseInt(li, 10)].label = e.target.value;
+    if (ii !== null) editVariants[parseInt(ii, 10)].image = e.target.value;
+  });
+  document.getElementById('variant-rows').addEventListener('change', function (e) {
+    var pi = e.target.getAttribute('data-var-pick');
+    if (pi !== null) {
+      if (e.target.value) {
+        editVariants[parseInt(pi, 10)].image = e.target.value;
+        renderVariantRows();
+      }
+      return;
+    }
+    if (e.target.getAttribute('data-var-image') !== null) renderVariantRows();
+  });
+  document.getElementById('variant-rows').addEventListener('click', function (e) {
+    var up = e.target.getAttribute('data-var-upload');
+    if (up !== null) {
+      var idx = parseInt(up, 10);
+      var card = e.target.closest('.var-card');
+      var input = card ? card.querySelector('[data-var-file]') : null;
+      if (!input || !input.files || !input.files.length) {
+        say('Pick a photo for this color first, then tap Upload + use this photo.');
+        return;
+      }
+      var f = input.files[0];
+      var btn = e.target;
+      btn.disabled = true;
+      say('Uploading color photo...');
+      var ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
+      var path = 'items/' + Date.now() + '-c' + idx + '.' + ext;
+      db.storage.from('apparel-photos').upload(path, f).then(function (r) {
+        btn.disabled = false;
+        if (r.error) { say('Upload failed: ' + r.error.message); return; }
+        var url = db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl;
+        editVariants[idx].image = url;
+        if (!editMedia.some(function (m) { return m.u === url; })) {
+          editMedia.push({ t: 'img', u: url });
+          renderThumbs();
+        }
+        renderVariantRows();
+        say('Color photo uploaded - it is also in the piece\'s photos above. Save the piece to make it live.');
+      });
+      return;
+    }
+    var del = e.target.getAttribute('data-var-del');
+    if (del !== null) {
+      if (!armDelete(e.target, 'var:' + del)) return;
+      editVariants.splice(parseInt(del, 10), 1);
+      renderVariantRows();
+    }
+  });
+  document.getElementById('variant-add').addEventListener('click', function () {
+    editVariants.push({ label: '', image: '' });
+    renderVariantRows();
+  });
+  renderVariantRows();
 
   // ---------- items ----------
   function clearForm() {
@@ -221,7 +356,9 @@
     document.getElementById('item-sort').value = 0;
     document.getElementById('item-media').value = '';
     editMedia = [];
+    editVariants = [];
     renderThumbs();
+    renderVariantRows();
   }
   document.getElementById('item-clear').addEventListener('click', clearForm);
 
@@ -257,6 +394,7 @@
         sizes: document.getElementById('item-sizes').value.trim(),
         details: document.getElementById('item-details').value.trim(),
         media: editMedia.concat(added),
+        variants: collectVariants(editVariants),
         is_new: document.getElementById('item-new').checked,
         sold_out: document.getElementById('item-sold').checked,
         sort: parseInt(document.getElementById('item-sort').value, 10) || 0
@@ -306,7 +444,9 @@
       document.getElementById('item-sort').value = it.sort || 0;
       document.getElementById('item-media').value = '';
       editMedia = (it.media || []).slice();
+      editVariants = variantsFromItem(it);
       renderThumbs();
+      renderVariantRows();
       var addSec = document.querySelector('.admin-sec[data-sec="add"]');
       if (addSec) setSecOpen(addSec, true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
