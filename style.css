@@ -514,6 +514,32 @@ button.cal-cell:hover{background:var(--paper2)}
 .thumb button{position:absolute;top:-9px;right:-9px;width:23px;height:23px;border-radius:50%;border:none;
   background:#b3261e;color:#fff;font-weight:700;cursor:pointer;line-height:1}
 
+/* admin: category chips + drag-to-reorder (products & photos) */
+.chip-row{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.chip{font-family:Arial,Helvetica,sans-serif;font-weight:700;font-size:13px;letter-spacing:.06em;
+  text-transform:uppercase;padding:11px 15px;min-height:44px;border:2px solid var(--line);
+  background:#fff;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.chip .cnt{color:var(--orange);font-weight:900}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip.on .cnt{color:var(--orange2)}
+.chip:active{transform:scale(.97)}
+.drag-handle{flex:0 0 auto;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;
+  font-size:21px;line-height:1;color:var(--ink2);padding:12px 10px;margin:-6px 0 -6px -6px;
+  -webkit-tap-highlight-color:transparent}
+.drag-handle:active{cursor:grabbing;color:var(--orange)}
+.admin-item-main{flex:1 1 auto}
+.admin-item-btns{flex:0 0 auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.move-btn{font-family:Arial,Helvetica,sans-serif;font-weight:900;font-size:15px;line-height:1;
+  width:40px;height:40px;padding:0;border:2px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.move-btn:active{background:var(--paper2)}
+.move-btn:disabled{opacity:.3;cursor:default}
+.dragging{box-shadow:0 12px 26px rgba(20,18,16,.35)!important;background:#fff;
+  outline:2px solid var(--orange);outline-offset:-2px;opacity:.96}
+.thumb{touch-action:none;cursor:grab}
+.thumb .thumb-tag{position:absolute;left:0;bottom:0;background:var(--ink);color:#fff;
+  font-family:Arial,Helvetica,sans-serif;font-size:8.5px;font-weight:900;letter-spacing:.08em;
+  padding:2.5px 5px;pointer-events:none}
+
 /* admin: collapsible sections (v17) */
 .admin-sec{margin:0}
 .sec-toggle{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;

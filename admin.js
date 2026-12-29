@@ -29,6 +29,7 @@
       pull = e.touches[0].clientY - startY;
     }, { passive: true });
     document.addEventListener('touchend', function () {
+      if (window.__uspsDragActive) { startY = null; pull = 0; ok = false; return; }
       if (ok && pull > 80) {
         location.replace(location.pathname + '?r=' + Date.now() + location.hash);
       }
@@ -61,6 +62,78 @@
   function showAdmin(on) {
     document.getElementById('login-panel').classList.toggle('hidden', on);
     document.getElementById('admin-panel').classList.toggle('hidden', !on);
+  }
+  // ---------- drag to reorder ----------
+  // Pointer-based dragging, so it works with a finger on the phone
+  // as well as a mouse: press the drag handle (or the photo
+  // thumbnail itself), drag, let go. The list re-sorts live under
+  // the pointer; onDone fires once on release with the container
+  // already in its new order. axis 'y' is for full-width rows,
+  // 'grid' for wrapped thumbnails. While a drag runs it sets
+  // window.__uspsDragActive so the pull-to-refresh above stands down.
+  function makeDraggable(container, itemSel, handleSel, axis, onDone) {
+    if (!container) return;
+    container.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (!e.target.closest) return;
+      var el = e.target.closest(itemSel);
+      if (!el || el.parentElement !== container) return;
+      if (handleSel) {
+        if (!e.target.closest(handleSel)) return;
+      } else if (e.target.closest('button')) {
+        return; // buttons inside a draggable (the photo x) keep their tap
+      }
+      e.preventDefault();
+      var pid = e.pointerId;
+      var startX = e.clientX, startY = e.clientY;
+      var startLX = el.offsetLeft, startLY = el.offsetTop;
+      var moved = false;
+      window.__uspsDragActive = true;
+      el.classList.add('dragging');
+      el.style.position = 'relative';
+      el.style.zIndex = '6';
+      el.style.pointerEvents = 'none';
+      function paint(ev) {
+        el.style.transform = 'translate(' +
+          ((ev.clientX - startX) - (el.offsetLeft - startLX)) + 'px,' +
+          ((ev.clientY - startY) - (el.offsetTop - startLY)) + 'px)';
+      }
+      function onMove(ev) {
+        if (ev.pointerId !== pid) return;
+        if (Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) > 4) moved = true;
+        paint(ev);
+        if (ev.clientY < 80) window.scrollBy(0, -12);
+        else if (ev.clientY > window.innerHeight - 80) window.scrollBy(0, 12);
+        var t = document.elementFromPoint(ev.clientX, ev.clientY);
+        var over = (t && t.closest) ? t.closest(itemSel) : null;
+        if (!over || over === el || over.parentElement !== container) return;
+        var r = over.getBoundingClientRect();
+        var before;
+        if (axis === 'y') before = ev.clientY < r.top + r.height / 2;
+        else if (ev.clientY < r.top) before = true;
+        else if (ev.clientY > r.bottom) before = false;
+        else before = ev.clientX < r.left + r.width / 2;
+        if (before) container.insertBefore(el, over);
+        else container.insertBefore(el, over.nextSibling);
+        paint(ev);
+      }
+      function onUp(ev) {
+        if (ev.pointerId !== pid) return;
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+        document.removeEventListener('pointercancel', onUp);
+        window.__uspsDragActive = false;
+        el.classList.remove('dragging');
+        el.style.transform = '';
+        el.style.position = '';
+        el.style.zIndex = '';
+        el.style.pointerEvents = '';
+        if (moved && typeof onDone === 'function') onDone(container);
+      }
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+      document.addEventListener('pointercancel', onUp);
+    });
   }
   // ---------- two-tap delete confirm ----------
   // First tap arms a delete button for 3 seconds; only a second tap
@@ -191,8 +264,32 @@
       document.getElementById('item-category').innerHTML = CATS.map(function (c) {
         return '<option value="' + esc(c) + '">' + esc(c) + '</option>';
       }).join('');
+      renderCatChips();
+      if (typeof renderItems === 'function' && window._items) renderItems();
     });
   }
+
+  // ---------- category chips (piece editor) ----------
+  // Categories are picked by tapping a chip, not from a dropdown.
+  // The hidden select underneath stays the single source the save
+  // path reads, so nothing about how a piece is stored changes.
+  function renderCatChips() {
+    var box = document.getElementById('item-cat-chips');
+    if (!box) return;
+    var sel = document.getElementById('item-category');
+    var cur = sel ? sel.value : '';
+    if (!cur && CATS.length) cur = CATS[0];
+    box.innerHTML = CATS.map(function (c) {
+      return '<button type="button" class="chip' + (c === cur ? ' on' : '') +
+        '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
+    }).join('');
+  }
+  document.getElementById('item-cat-chips').addEventListener('click', function (e) {
+    var chip = e.target.closest ? e.target.closest('[data-cat]') : null;
+    if (!chip) return;
+    document.getElementById('item-category').value = chip.getAttribute('data-cat');
+    renderCatChips();
+  });
 
   // ---------- media picker ----------
   function renderThumbs() {
@@ -200,7 +297,7 @@
       var inner = m.t === 'vid'
         ? '<video src="' + esc(m.u) + '" muted playsinline></video>'
         : '<img src="' + esc(m.u) + '" alt="">';
-      return '<span class="thumb">' + inner +
+      return '<span class="thumb">' + inner + (i === 0 ? '<span class="thumb-tag">COVER</span>' : '') +
         '<button type="button" data-rm="' + i + '" aria-label="Remove">&times;</button></span>';
     }).join('');
     // The color editor's photo pickers list these photos - keep
@@ -212,6 +309,20 @@
     if (rm === null) return;
     editMedia.splice(parseInt(rm, 10), 1);
     renderThumbs();
+  });
+  // Drag a thumbnail to reorder the piece's photos; the first one
+  // is the cover. The new order lands in editMedia and is written
+  // when the piece is saved, exactly as picked order was before.
+  makeDraggable(document.getElementById('media-current'), '.thumb', null, 'grid', function (container) {
+    var old = editMedia.slice();
+    var order = Array.prototype.map.call(container.querySelectorAll('.thumb'), function (th) {
+      var btn = th.querySelector('[data-rm]');
+      return btn ? parseInt(btn.getAttribute('data-rm'), 10) : -1;
+    });
+    if (order.length !== old.length || order.indexOf(-1) !== -1) { renderThumbs(); return; }
+    editMedia = order.map(function (n) { return old[n]; });
+    renderThumbs();
+    say('Photo order set — the first photo is the cover. Save the piece to make it live.');
   });
 
   // ---------- item colors (variants) ----------
@@ -413,21 +524,123 @@
     if (jobs.length) uploadNext(0); else finishSave();
   });
 
+  // ---------- your pieces: filter, drag + button reorder ----------
+  // The list can be narrowed to one category with the chips on top.
+  // Reordering (drag the handle, or the up/down buttons) works on
+  // what is visible: the visible pieces trade places among their
+  // own slots in the full order, everything else stays put. A new
+  // order renumbers the sort field 10, 20, 30... across the whole
+  // list and saves itself — the storefront reads that same field.
+  var itemFilter = 'All';
+  function visibleItems() {
+    var items = window._items || [];
+    if (itemFilter === 'All') return items.slice();
+    return items.filter(function (i) { return (i.category || '') === itemFilter; });
+  }
+  function renderFilterChips() {
+    var box = document.getElementById('items-filter');
+    if (!box) return;
+    var items = window._items || [];
+    box.innerHTML = ['All'].concat(CATS).map(function (c) {
+      var n = c === 'All' ? items.length
+        : items.filter(function (i) { return (i.category || '') === c; }).length;
+      return '<button type="button" class="chip' + (itemFilter === c ? ' on' : '') +
+        '" data-filter="' + esc(c) + '">' + esc(c) + ' <span class="cnt">' + n + '</span></button>';
+    }).join('');
+  }
+  function renderItems() {
+    renderFilterChips();
+    var vis = visibleItems();
+    var all = window._items || [];
+    document.getElementById('items-list').innerHTML = vis.map(function (i, vi) {
+      return '<div class="admin-item" data-row-id="' + i.id + '">' +
+        '<span class="drag-handle" data-drag-handle aria-label="Drag to reorder" title="Drag to reorder">&#10495;</span>' +
+        '<span class="admin-item-main"><strong>' + esc(i.name) + '</strong> ' + esc(i.price || '') +
+        '<br><span class="note">' + esc(i.category || '') + (i.sold_out ? ' - SOLD OUT' : '') + (i.is_new ? ' - NEW' : '') + ((i.variants && i.variants.length) ? ' - ' + i.variants.length + ' COLORS' : '') + '</span></span>' +
+        '<span class="admin-item-btns">' +
+        '<button type="button" class="move-btn" data-move-up="' + i.id + '"' + (vi === 0 ? ' disabled' : '') + ' aria-label="Move up">&uarr;</button>' +
+        '<button type="button" class="move-btn" data-move-down="' + i.id + '"' + (vi === vis.length - 1 ? ' disabled' : '') + ' aria-label="Move down">&darr;</button>' +
+        '<button class="btn btn-small btn-line" data-edit="' + i.id + '">Edit</button> ' +
+        '<button class="btn btn-small btn-danger" data-del="' + i.id + '">Delete</button></span></div>';
+    }).join('') || ('<p class="note">' + (all.length
+      ? 'Nothing in ' + esc(itemFilter) + ' yet.'
+      : 'No pieces yet - add your first one above.') + '</p>');
+  }
+  function applyVisibleOrder(newVis) {
+    var items = window._items || [];
+    var inVis = {};
+    newVis.forEach(function (i) { inVis[String(i.id)] = true; });
+    var merged = [], k = 0;
+    items.forEach(function (it) { merged.push(inVis[String(it.id)] ? newVis[k++] : it); });
+    window._items = merged;
+  }
+  function persistItemOrder() {
+    var items = window._items || [];
+    var jobs = [];
+    items.forEach(function (it, idx) {
+      var ns = (idx + 1) * 10;
+      if (it.sort !== ns) {
+        it.sort = ns;
+        jobs.push(db.from('apparel_items').update({ sort: ns }).eq('id', it.id));
+      }
+    });
+    if (!jobs.length) return;
+    say('Saving the new order...');
+    Promise.all(jobs).then(function (rs) {
+      var bad = null;
+      rs.forEach(function (r) { if (r && r.error && !bad) bad = r.error; });
+      if (bad) {
+        say('Order save hit a problem: ' + bad.message + ' — reloading the list.');
+        loadItems();
+        return;
+      }
+      say('Order saved — the site now shows your pieces in this order.');
+      renderItems();
+    });
+  }
+  function moveItem(id, dir) {
+    var vis = visibleItems();
+    var idx = -1;
+    vis.forEach(function (i, k) { if (String(i.id) === String(id)) idx = k; });
+    var j = idx + dir;
+    if (idx < 0 || j < 0 || j >= vis.length) return;
+    var tmp = vis[idx]; vis[idx] = vis[j]; vis[j] = tmp;
+    applyVisibleOrder(vis);
+    renderItems();
+    persistItemOrder();
+  }
+  document.getElementById('items-filter').addEventListener('click', function (e) {
+    var chip = e.target.closest ? e.target.closest('[data-filter]') : null;
+    if (!chip) return;
+    itemFilter = chip.getAttribute('data-filter');
+    renderItems();
+  });
+  makeDraggable(document.getElementById('items-list'), '.admin-item', '.drag-handle', 'y', function (container) {
+    var byId = {};
+    (window._items || []).forEach(function (i) { byId[String(i.id)] = i; });
+    var newVis = Array.prototype.map.call(container.querySelectorAll('.admin-item'), function (row) {
+      return byId[row.getAttribute('data-row-id')];
+    }).filter(Boolean);
+    if (newVis.length !== visibleItems().length) { renderItems(); return; }
+    applyVisibleOrder(newVis);
+    renderItems();
+    persistItemOrder();
+  });
+
   function loadItems() {
     db.from('apparel_items').select('*').order('sort').order('created_at').then(function (r) {
       var items = r.data || [];
       window._items = items;
       setDash('dash-items', items.length);
-      document.getElementById('items-list').innerHTML = items.map(function (i) {
-        return '<div class="admin-item"><span><strong>' + esc(i.name) + '</strong> ' + esc(i.price || '') +
-          '<br><span class="note">' + esc(i.category || '') + (i.sold_out ? ' - SOLD OUT' : '') + (i.is_new ? ' - NEW' : '') + ((i.variants && i.variants.length) ? ' - ' + i.variants.length + ' COLORS' : '') + '</span></span>' +
-          '<span><button class="btn btn-small btn-line" data-edit="' + i.id + '">Edit</button> ' +
-          '<button class="btn btn-small btn-danger" data-del="' + i.id + '">Delete</button></span></div>';
-      }).join('') || '<p class="note">No pieces yet - add your first one above.</p>';
+      renderItems();
       renderTileRows();
     });
   }
   document.getElementById('items-list').addEventListener('click', function (e) {
+    var mvUp = e.target.getAttribute('data-move-up');
+    var mvDn = e.target.getAttribute('data-move-down');
+    if (mvUp) { moveItem(mvUp, -1); return; }
+    if (mvDn) { moveItem(mvDn, 1); return; }
     var edit = e.target.getAttribute('data-edit');
     var del = e.target.getAttribute('data-del');
     if (edit) {
@@ -437,6 +650,7 @@
       document.getElementById('item-name').value = it.name || '';
       document.getElementById('item-price').value = it.price || '';
       document.getElementById('item-category').value = it.category || CATS[0];
+      renderCatChips();
       document.getElementById('item-sizes').value = it.sizes || '';
       document.getElementById('item-details').value = it.details || '';
       document.getElementById('item-new').checked = !!it.is_new;
