@@ -1167,19 +1167,51 @@
 
   // ---------- hero photo (owner-managed in the admin) ----------
   // hero_text is one line: photo link | Caption. When it names a
-  // photo, that photo and caption replace the built-in hero figure
-  // at the top of the home page; when it is empty (or the column
-  // does not exist yet) the built-in figure stays as it is.
+  // photo, that photo and caption are the hero; when it is empty
+  // (or the column does not exist yet) the built-in hoodie photo
+  // is the hero instead. The figure in the HTML starts EMPTY -
+  // just the purple placeholder band - and the winning photo is
+  // preloaded, then faded in, so a refresh can never flash the
+  // wrong photo before the settings arrive.
+  var HERO_FALLBACK_SRC = 'img-hoodie.webp';
+  var HERO_FALLBACK_ALT = 'USPS back-print hoodie, front and back';
+  var HERO_FALLBACK_CAP = 'The back-print hoodie - USPS by Sossa';
+  var heroShown = false;
+  function showHero(src, capText, altText) {
+    if (heroShown) return;
+    var fig = document.getElementById('hero-fig-el');
+    var img = document.getElementById('hero-img-el');
+    if (!img) { heroShown = true; return; }
+    var pre = new Image();
+    pre.onload = function () {
+      heroShown = true;
+      img.src = src;
+      img.alt = altText || capText || '';
+      var cap = document.getElementById('hero-cap-el');
+      if (cap) {
+        cap.textContent = capText || '';
+        cap.classList.toggle('hidden', !capText);
+      }
+      if (fig) fig.classList.remove('is-loading');
+      img.classList.add('is-in');
+    };
+    pre.onerror = function () {
+      if (src !== HERO_FALLBACK_SRC) {
+        showHero(HERO_FALLBACK_SRC, HERO_FALLBACK_CAP, HERO_FALLBACK_ALT);
+      } else if (fig) {
+        heroShown = true;
+        fig.classList.remove('is-loading');
+      }
+    };
+    pre.src = src;
+  }
   function renderHero(text) {
     var line = String(text || '').split('\n')[0];
     var i = line.indexOf('|');
     var u = (i === -1 ? line : line.slice(0, i)).trim();
     var c = i === -1 ? '' : line.slice(i + 1).trim();
-    if (!u) return;
-    var img = document.getElementById('hero-img-el');
-    if (img) { img.src = u; if (c) img.alt = c; }
-    var cap = document.getElementById('hero-cap-el');
-    if (cap && c) cap.textContent = c;
+    if (!u) { showHero(HERO_FALLBACK_SRC, HERO_FALLBACK_CAP, HERO_FALLBACK_ALT); return; }
+    showHero(u, c, c);
   }
 
   // ---------- load ----------
@@ -1191,7 +1223,7 @@
   renderCart();
   renderCalendar();
   applyRoute();
-  if (!db) return; // config not pasted yet - page still renders, empty state shows
+  if (!db) { renderHero(''); return; } // config not pasted yet - page still renders, built-in hero shows
   db.from('apparel_settings').select('*').eq('id', 1).single().then(function (r) {
     if (r.data) {
       if (r.data.announcement) setMarquee(r.data.announcement);
@@ -1208,8 +1240,10 @@
         var ig = 'https://ig.me/m/' + String(r.data.instagram).replace(/^@/, '');
         document.querySelectorAll('.ig-link').forEach(function (a) { a.setAttribute('href', ig); });
       }
+    } else {
+      renderHero('');
     }
-  });
+  }, function () { renderHero(''); });
   db.from('apparel_categories').select('*').order('sort').then(function (r) {
     if (r.data && r.data.length) {
       CATS = r.data.map(function (c) { return c.name; });
