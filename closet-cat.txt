@@ -1,0 +1,44 @@
+-- ============================================================
+--  US PACK SERVICE - APPAREL - CLOSET SECTIONS (CLOSET_CAT)
+--  Run this ONCE in the SAME project as the apparel site:
+--  SQL Editor -> New query -> paste this whole file -> Run.
+--  Safe to run any time. It adds one new thing: a closet_cat
+--  column on apparel_items, and files the 11 pieces already
+--  in Sossa's Closet into their sections (Tops, Bottoms,
+--  Shoes, Accessories) so the Closet page can filter by them.
+--  The owner can change any piece's section afterwards in the
+--  admin (edit the piece -> Closet section). Until this is
+--  run, everything still works exactly as before - the
+--  Closet page just shows every piece under All, and Publish
+--  will say so if a section is picked in the admin.
+--  All text below is plain ASCII on purpose (phone paste safe).
+-- ============================================================
+
+alter table public.apparel_items
+  add column if not exists closet_cat text;
+
+update public.apparel_items set closet_cat = 'Tops'
+  where name = 'Saint Laurent Mohair Knit';
+update public.apparel_items set closet_cat = 'Tops'
+  where name = 'Moncler Granier';
+update public.apparel_items set closet_cat = 'Tops'
+  where name = 'Acne Studios Hoodie';
+update public.apparel_items set closet_cat = 'Tops'
+  where name = 'Stone Island Tee';
+update public.apparel_items set closet_cat = 'Tops'
+  where name = 'AMI Paris Script Tee';
+update public.apparel_items set closet_cat = 'Tops'
+  where name = 'Prada Triangle Logo Tee';
+update public.apparel_items set closet_cat = 'Tops'
+  where name = 'Christian Dior Tee';
+
+update public.apparel_items set closet_cat = 'Bottoms'
+  where name = 'Fendi Swim Shorts';
+update public.apparel_items set closet_cat = 'Bottoms'
+  where name = 'Celine Track Pants';
+
+update public.apparel_items set closet_cat = 'Shoes'
+  where name = 'Dior Alpha Sandal';
+
+update public.apparel_items set closet_cat = 'Accessories'
+  where name = 'Hermes H Belt';

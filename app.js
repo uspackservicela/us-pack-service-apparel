@@ -669,19 +669,24 @@
     CONTENT_CUSTOMS.forEach(function (c) { list.push({ img: c.img, name: c.name }); });
     return list;
   }
+  // Homepage rails are a taste, not the whole shelf: each one
+  // shows at most the first RAIL_CAP pieces in the owner's order
+  // (7 - the 710 nod). The rest live behind the View All links and
+  // the section pages, which always stay complete.
+  var RAIL_CAP = 7;
   function renderRails() {
     // New Drops shows only when flagged pieces exist.
     var flagged = ITEMS.filter(function (i) { return i.is_new && !isCloset(i); }).sort(bySort);
     document.getElementById('new').classList.toggle('hidden', flagged.length === 0);
     var rnEl = document.getElementById('rail-new');
-    var rnHtml = flagged.map(card).join('');
+    var rnHtml = flagged.slice(0, RAIL_CAP).map(card).join('');
     if (rnEl.innerHTML !== rnHtml) rnEl.innerHTML = rnHtml;
     // Featured rails are always visible: real product cards once the
     // category has products, mockup teaser cards until then.
     var acc = ITEMS.filter(function (i) { return i.category === 'Accessories'; }).sort(bySort);
     var teasers = acc.length ? [] : visibleTeasers();
     var raEl = document.getElementById('rail-acc');
-    var raHtml = acc.length ? acc.map(card).join('') : teasers.map(viewCard).join('');
+    var raHtml = acc.length ? acc.slice(0, RAIL_CAP).map(card).join('') : teasers.map(viewCard).join('');
     if (raEl.innerHTML !== raHtml) raEl.innerHTML = raHtml;
     // If every teaser is hidden and no real pieces exist, the whole
     // Accessories section folds away instead of showing an empty rail.
@@ -728,7 +733,12 @@
     }
     return sizeList(item);
   }
-  function angleLabel(i) { return i === 0 ? 'Front' : (i === 1 ? 'Back' : 'View ' + (i + 1)); }
+  // Gallery thumb labels never guess at angles: the owner's
+  // photos are not ordered front/back, so a position label lied
+  // (a neckline close-up wore a BACK tag). The first photo is the
+  // COVER - the same word the admin tags it with - and the rest
+  // are plain numbers.
+  function angleLabel(i) { return i === 0 ? 'COVER' : String(i + 1); }
   function syncModalUI() {
     var ds = document.getElementById('mdots');
     if (ds) for (var i = 0; i < ds.children.length; i++) ds.children[i].className = 'mdot' + (i === curIdx ? ' on' : '');
@@ -1377,19 +1387,64 @@
       '<div class="closet-soon-title">Coming Soon</div>' +
       '<div class="closet-soon-line">The rotation opens soon.</div></div>';
   }
+  // The closet page splits into its own little sections - Tops,
+  // Bottoms, Shoes, Accessories - from each piece's closet_cat
+  // (set in the admin; the closet-cat paste adds the column).
+  // Matching is forgiving about case and stray spaces, the same
+  // way closet-name matching is. A piece with no section (or a
+  // value that names none of these) shows under All only. The
+  // filter lives ONLY on the closet page: the home rail is never
+  // filtered, and closet pieces stay out of the shop grid, the
+  // shop chips and search exactly as before.
+  var CLOSET_SECTIONS = ['Tops', 'Bottoms', 'Shoes', 'Accessories'];
+  var closetFilter = 'All';
+  function closetSectionOf(item) {
+    var raw = normCatName(item && item.closet_cat).toLowerCase();
+    if (!raw) return '';
+    for (var i = 0; i < CLOSET_SECTIONS.length; i++) {
+      if (CLOSET_SECTIONS[i].toLowerCase() === raw) return CLOSET_SECTIONS[i];
+    }
+    return '';
+  }
   function renderCloset() {
     var list = closetItems();
     var el = document.getElementById('closet-row');
-    var html = list.length ? list.map(card).join('') : closetSoonBlock();
+    var html = list.length ? list.slice(0, RAIL_CAP).map(card).join('') : closetSoonBlock();
     if (el.innerHTML !== html) el.innerHTML = html;
     document.getElementById('closet').classList.remove('hidden');
+    // Section chips: All plus one chip per section that actually
+    // has a piece in it. If the picked section empties out (a
+    // piece moved or was hidden), the filter falls back to All.
+    var present = CLOSET_SECTIONS.filter(function (s) {
+      return list.some(function (i) { return closetSectionOf(i) === s; });
+    });
+    if (closetFilter !== 'All' && present.indexOf(closetFilter) === -1) closetFilter = 'All';
+    var chipsEl = document.getElementById('closet-chips');
+    if (chipsEl) {
+      chipsEl.classList.toggle('hidden', present.length === 0);
+      var chtml = ['All'].concat(present).map(function (s) {
+        return '<button class="chip' + (closetFilter === s ? ' on' : '') +
+          '" data-cchip="' + esc(s) + '">' + esc(s) + '</button>';
+      }).join('');
+      if (chipsEl.innerHTML !== chtml) chipsEl.innerHTML = chtml;
+    }
     var grid = document.getElementById('closet-grid');
     if (grid) {
-      var ghtml = list.map(card).join('');
+      var shown = closetFilter === 'All' ? list
+        : list.filter(function (i) { return closetSectionOf(i) === closetFilter; });
+      var ghtml = shown.map(card).join('');
       if (grid.innerHTML !== ghtml) grid.innerHTML = ghtml;
     }
     var va = document.getElementById('closet-viewall-row');
     if (va) va.classList.toggle('hidden', list.length === 0);
+  }
+  var closetChipsEl = document.getElementById('closet-chips');
+  if (closetChipsEl) {
+    closetChipsEl.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-cchip]'); if (!b) return;
+      closetFilter = b.getAttribute('data-cchip');
+      renderCloset();
+    });
   }
 
   // ---------- hero photo (owner-managed in the admin) ----------

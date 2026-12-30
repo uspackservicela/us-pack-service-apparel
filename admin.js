@@ -159,6 +159,7 @@
   var CATS = ['Fleece', 'Tees', 'Shorts', "Women's", 'Slides'];
   var editMedia = [];
   var editFocal = ''; // '' = automatic center; else "X% Y%" set in the editor
+  var editClosetCat = ''; // '' = no Closet section; else one of CLOSET_SECTIONS
 
   // ---------- draft: preview before publish ----------
   // Piece changes (add / edit / delete / reorder, photos included)
@@ -258,6 +259,31 @@
   function hiddenSupported() {
     return (window._liveItems || []).some(function (i) { return i && ('hidden' in i); });
   }
+  // Closet-name matching is apostrophe-proof, the same rule the
+  // shop uses: a curly apostrophe or stray spaces in the category
+  // name must still read as the closet.
+  function normCatName(c) {
+    return String(c == null ? '' : c).replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim();
+  }
+  function isClosetCat(c) {
+    return normCatName(c) === "Sossa's Closet";
+  }
+  // The closet page's own sections, and the same detect-from-the-
+  // rows support test as focal/hidden for the closet_cat column
+  // (the closet-cat paste). Until the column exists, a piece
+  // carries closet_cat only when a section is actually picked -
+  // see prepRow.
+  var CLOSET_SECTIONS = ['Tops', 'Bottoms', 'Shoes', 'Accessories'];
+  function closetCatSupported() {
+    return (window._liveItems || []).some(function (i) { return i && ('closet_cat' in i); });
+  }
+  function canonClosetCat(v) {
+    var raw = normCatName(v).toLowerCase();
+    for (var i = 0; i < CLOSET_SECTIONS.length; i++) {
+      if (CLOSET_SECTIONS[i].toLowerCase() === raw) return CLOSET_SECTIONS[i];
+    }
+    return '';
+  }
   // ---------- column probes (conditional paste notes) ----------
   // The editor's focal/hidden paste notes only earn their place
   // while a column is genuinely missing. At load, probe each one
@@ -280,6 +306,7 @@
   function probeColumns() {
     probeColumn('focal', 'focal-paste-note');
     probeColumn('hidden', 'hidden-paste-note');
+    probeColumn('closet_cat', 'closet-cat-paste-note');
   }
   function fileToDataURL(f) {
     return new Promise(function (res) {
@@ -453,6 +480,13 @@
         // is missing the write errors and the message below
         // names the add-hidden paste.
         if (!hiddenSupported() && !r.hidden) delete r.hidden;
+        // And for closet_cat: only closet pieces carry the key
+        // at all (see the editor save); an unset section is left
+        // off the write until the column exists, and a section
+        // that IS picked goes in - if the column is missing the
+        // write errors and the message below names the
+        // closet-cat paste.
+        if (r.closet_cat == null && !closetCatSupported()) delete r.closet_cat;
         return r;
       }
       // Each staged change is struck off the draft the moment it
@@ -519,6 +553,7 @@
         var msg = (err && err.message) || 'unknown error';
         if (/focal/i.test(msg)) msg += ' — run the add-focal paste once (SQL Editor, paste add-focal.txt, Run), then tap Publish again.';
         if (/hidden/i.test(msg)) msg += ' — run the add-hidden paste once (SQL Editor, paste add-hidden.txt, Run), then tap Publish again.';
+        if (/closet_cat/i.test(msg)) msg += ' — run the closet-cat paste once (SQL Editor, paste closet-cat.txt, Run), then tap Publish again.';
         say('Publish hit a problem: ' + msg + ' — your draft is still saved, nothing was discarded.');
         renderDraftBar();
       });
@@ -812,7 +847,34 @@
       return '<button type="button" class="chip' + (c === cur ? ' on' : '') +
         '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
     }).join('');
+    renderClosetSection();
   }
+  // ---------- closet section (piece editor) ----------
+  // Only a Sossa's Closet piece has a section on the Closet
+  // page, so the picker exists only while the picked category
+  // is the closet (apostrophe-proof, like the shop). The choice
+  // rides the staged row as closet_cat through the draft and
+  // publish, gated like focal/hidden until the column exists.
+  function renderClosetSection() {
+    var group = document.getElementById('closet-cat-group');
+    if (!group) return;
+    var sel = document.getElementById('item-category');
+    var closet = isClosetCat(sel ? sel.value : '');
+    group.classList.toggle('hidden', !closet);
+    if (!closet) return;
+    var box = document.getElementById('item-closet-chips');
+    if (!box) return;
+    box.innerHTML = [''].concat(CLOSET_SECTIONS).map(function (s) {
+      return '<button type="button" class="chip' + (editClosetCat === s ? ' on' : '') +
+        '" data-ccat="' + esc(s) + '">' + esc(s || 'None') + '</button>';
+    }).join('');
+  }
+  document.getElementById('item-closet-chips').addEventListener('click', function (e) {
+    var chip = e.target.closest ? e.target.closest('[data-ccat]') : null;
+    if (!chip) return;
+    editClosetCat = chip.getAttribute('data-ccat') || '';
+    renderClosetSection();
+  });
   document.getElementById('item-cat-chips').addEventListener('click', function (e) {
     var chip = e.target.closest ? e.target.closest('[data-cat]') : null;
     if (!chip) return;
@@ -1065,8 +1127,10 @@
     editMedia = [];
     editVariants = [];
     editFocal = '';
+    editClosetCat = '';
     renderThumbs();
     renderVariantRows();
+    renderClosetSection();
   }
   document.getElementById('item-clear').addEventListener('click', clearForm);
 
@@ -1133,6 +1197,9 @@
         hidden: document.getElementById('item-hidden').checked,
         focal: editFocal || null
       };
+      // Only a closet piece carries a Closet-page section. Any
+      // other piece never writes the closet_cat key at all.
+      if (isClosetCat(row.category)) row.closet_cat = editClosetCat || null;
       // No sort in the row on purpose: ordering is set ONLY by
       // dragging / the move buttons in Your pieces. An edit leaves
       // the piece's saved sort untouched, and a brand-new piece is
@@ -1342,6 +1409,7 @@
     document.getElementById('item-name').value = it.name || '';
     document.getElementById('item-price').value = it.price || '';
     document.getElementById('item-category').value = it.category || CATS[0];
+    editClosetCat = canonClosetCat(it.closet_cat);
     renderCatChips();
     document.getElementById('item-sizes').value = it.sizes || '';
     document.getElementById('item-details').value = it.details || '';
@@ -1368,6 +1436,7 @@
     });
     if (!('hidden' in row)) row.hidden = false;
     if (!('focal' in row)) row.focal = null;
+    if (!('closet_cat' in row)) row.closet_cat = null;
     row.id = it.id;
     return row;
   }
