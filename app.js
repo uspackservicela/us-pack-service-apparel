@@ -49,6 +49,58 @@
     }
   }
 
+  // ---------- appearance: Auto (system) / Light / Dark ----------
+  // The <head> inline script set data-theme before first paint
+  // (stored choice, else the system preference). This module keeps
+  // it live: in Auto a system flip re-themes the page mid-visit,
+  // and the Appearance segmented control (account view on the
+  // menu site, the drawer on apparel) reads + writes the stored
+  // choice. Auto is the default and clears the stored key. The
+  // admin never loads this file, so it is never themed.
+  var THEME_KEY = 'usps-theme';
+  var THEME_DEFAULT = 'light';
+  var themeMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function themePref() {
+    try {
+      var t = localStorage.getItem(THEME_KEY);
+      return (t === 'light' || t === 'dark') ? t : null;
+    } catch (e) { return null; }
+  }
+  function themeResolved() {
+    var p = themePref();
+    if (p) return p;
+    if (themeMq) return themeMq.matches ? 'dark' : 'light';
+    return THEME_DEFAULT;
+  }
+  function applyTheme() {
+    var t = themeResolved();
+    document.documentElement.setAttribute('data-theme', t);
+    var mode = themePref() || 'auto';
+    var btns = document.querySelectorAll('[data-theme-choice]');
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute('data-theme-choice') === mode;
+      btns[i].classList.toggle('on', on);
+      btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  if (themeMq) {
+    var onThemeFlip = function () { if (!themePref()) applyTheme(); };
+    if (themeMq.addEventListener) themeMq.addEventListener('change', onThemeFlip);
+    else if (themeMq.addListener) themeMq.addListener(onThemeFlip);
+  }
+  document.addEventListener('click', function (ev) {
+    var el = ev.target;
+    var b = el && el.closest ? el.closest('[data-theme-choice]') : null;
+    if (!b) return;
+    var choice = b.getAttribute('data-theme-choice');
+    try {
+      if (choice === 'light' || choice === 'dark') localStorage.setItem(THEME_KEY, choice);
+      else localStorage.removeItem(THEME_KEY);
+    } catch (e) {}
+    applyTheme();
+  });
+  applyTheme();
+
   // Pull-to-refresh for the installed (standalone) app: iOS gives no
   // swipe-down reload there, and the page's overscroll handling
   // suppresses the browser's own — so the gesture lives here. At the
