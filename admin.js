@@ -1960,7 +1960,7 @@
         '<div class="card-fields">' +
         '<div class="tile-cat">' + esc(c) + '</div>' +
         '<p class="tile-source">' + eff.how + '</p>' +
-        '<label>Pin your own photo to this collection</label>' +
+        '<label>Pin your own photo to this department</label>' +
         '<input type="file" accept="image/*" data-tile-pin-file="' + esc(c) + '">' +
         '<button type="button" class="btn btn-line card-btn" data-tile-pin="' + esc(c) + '">Pin this photo</button>' +
         (pinned ? '<button type="button" class="btn btn-danger card-btn" data-tile-clear="' + esc(c) + '">Clear pin — back to base / house photo</button>' : '') +
@@ -2002,14 +2002,14 @@
         if (r.error) { say(isAuthError(r.error) ? SESSION_MSG : 'Upload failed: ' + r.error.message); return; }
         tilePins[canonTileCat(pin)] = db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl;
         renderTileRows();
-        say('Photo pinned to ' + pin + ' - now tap Save collection tiles.');
+        say('Photo pinned to ' + pin + ' - now tap Save department tiles.');
       });
     }
     if (clear !== null) {
       if (!armDelete(e.target, 'tile:' + canonTileCat(clear))) return;
       delete tilePins[canonTileCat(clear)];
       renderTileRows();
-      say(clear + ' pin cleared - now tap Save collection tiles.');
+      say(clear + ' pin cleared - now tap Save department tiles.');
     }
     if (baseUp !== null) {
       var brow = e.target.closest('.tile-card');
@@ -2029,14 +2029,14 @@
         if (r.error) { say(isAuthError(r.error) ? SESSION_MSG : 'Upload failed: ' + r.error.message); return; }
         tileBases[canonTileCat(baseUp)] = db.storage.from('apparel-photos').getPublicUrl(bpath).data.publicUrl;
         renderTileRows();
-        say('Base photo set for ' + baseUp + ' - now tap Save collection tiles.');
+        say('Base photo set for ' + baseUp + ' - now tap Save department tiles.');
       });
     }
     if (baseClear !== null) {
       if (!armDelete(e.target, 'tilebase:' + canonTileCat(baseClear))) return;
       delete tileBases[canonTileCat(baseClear)];
       renderTileRows();
-      say(baseClear + ' base photo cleared - now tap Save collection tiles.');
+      say(baseClear + ' base photo cleared - now tap Save department tiles.');
     }
   });
   document.getElementById('tiles-save').addEventListener('click', function () {
@@ -2050,7 +2050,7 @@
       return base ? c + ' | ' + pin + ' | ' + base : c + ' | ' + pin;
     });
     db.from('apparel_settings').update({ tiles_text: lines.join('\n') }).eq('id', 1).then(function (r) {
-      say(r.error ? 'Save failed: ' + r.error.message : 'Collection tiles saved - the home page uses the new photos.');
+      say(r.error ? 'Save failed: ' + r.error.message : 'Department tiles saved - the home page uses the new photos.');
     });
   });
 

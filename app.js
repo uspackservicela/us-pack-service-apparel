@@ -588,7 +588,7 @@
     var el = document.getElementById('tiles');
     var html = shopCats().map(function (c) {
       var img = tileImgFor(c);
-      var pic = img ? '<img src="' + esc(img) + '" alt="' + esc(c) + ' collection" loading="lazy">'
+      var pic = img ? '<img src="' + esc(img) + '" alt="' + esc(c) + ' department" loading="lazy">'
                      : '<img src="logo.png" alt="" class="tile-logo">';
       return '<button class="tile" data-cat="' + esc(c) + '">' +
         pic + '<span>' + esc(c) + '</span></button>';
