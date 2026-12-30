@@ -71,9 +71,14 @@
   // already in its new order. axis 'y' is for full-width rows,
   // 'grid' for wrapped thumbnails. While a drag runs it sets
   // window.__uspsDragActive so the pull-to-refresh above stands down.
+  // The handle/thumb CSS carries touch-action:none, and the pointer
+  // is captured on press (setPointerCapture) so iOS Safari keeps
+  // streaming moves to the drag instead of taking the gesture back
+  // for scrolling mid-drag.
   function makeDraggable(container, itemSel, handleSel, axis, onDone) {
     if (!container) return;
     container.addEventListener('pointerdown', function (e) {
+      if (e.isPrimary === false) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (!e.target.closest) return;
       var el = e.target.closest(itemSel);
@@ -89,6 +94,14 @@
       var startLX = el.offsetLeft, startLY = el.offsetTop;
       var moved = false;
       window.__uspsDragActive = true;
+      // Pin the pointer to the handle (or the thumbnail itself) so
+      // the move/up stream keeps arriving even when the finger
+      // slides off the element — without capture, iOS Safari can
+      // hand the gesture back to the page and the drag just stops.
+      var capEl = handleSel ? e.target.closest(handleSel) : el;
+      if (capEl && capEl.setPointerCapture) {
+        try { capEl.setPointerCapture(pid); } catch (err) { /* no capture: the document listeners below still carry the drag */ }
+      }
       el.classList.add('dragging');
       el.style.position = 'relative';
       el.style.zIndex = '6';
@@ -119,6 +132,9 @@
       }
       function onUp(ev) {
         if (ev.pointerId !== pid) return;
+        if (capEl && capEl.releasePointerCapture) {
+          try { capEl.releasePointerCapture(pid); } catch (err) { /* capture already released on pointerup */ }
+        }
         document.removeEventListener('pointermove', onMove);
         document.removeEventListener('pointerup', onUp);
         document.removeEventListener('pointercancel', onUp);
@@ -464,7 +480,6 @@
     });
     document.getElementById('item-new').checked = false;
     document.getElementById('item-sold').checked = false;
-    document.getElementById('item-sort').value = 0;
     document.getElementById('item-media').value = '';
     editMedia = [];
     editVariants = [];
@@ -472,6 +487,17 @@
     renderVariantRows();
   }
   document.getElementById('item-clear').addEventListener('click', clearForm);
+
+  // A new piece goes at the end of its category: one step past the
+  // highest sort already in that category, in the same 10, 20, 30...
+  // spacing the reorder save uses.
+  function nextSortFor(cat) {
+    var max = 0;
+    (window._items || []).forEach(function (i) {
+      if ((i.category || '') === cat && typeof i.sort === 'number' && i.sort > max) max = i.sort;
+    });
+    return max + 10;
+  }
 
   document.getElementById('item-save').addEventListener('click', function () {
     var btn = this;
@@ -507,12 +533,20 @@
         media: editMedia.concat(added),
         variants: collectVariants(editVariants),
         is_new: document.getElementById('item-new').checked,
-        sold_out: document.getElementById('item-sold').checked,
-        sort: parseInt(document.getElementById('item-sort').value, 10) || 0
+        sold_out: document.getElementById('item-sold').checked
       };
+      // No sort in the row on purpose: ordering is set ONLY by
+      // dragging / the move buttons in Your pieces. An edit leaves
+      // the piece's saved sort untouched, and a brand-new piece is
+      // appended at the end of its category below.
       var id = document.getElementById('item-id').value;
-      var q = id ? db.from('apparel_items').update(row).eq('id', id)
-                 : db.from('apparel_items').insert(row);
+      var q;
+      if (id) {
+        q = db.from('apparel_items').update(row).eq('id', id);
+      } else {
+        row.sort = nextSortFor(row.category);
+        q = db.from('apparel_items').insert(row);
+      }
       q.then(function (r) {
         btn.disabled = false;
         if (r.error) { say('Save failed: ' + r.error.message); return; }
@@ -655,7 +689,6 @@
       document.getElementById('item-details').value = it.details || '';
       document.getElementById('item-new').checked = !!it.is_new;
       document.getElementById('item-sold').checked = !!it.sold_out;
-      document.getElementById('item-sort').value = it.sort || 0;
       document.getElementById('item-media').value = '';
       editMedia = (it.media || []).slice();
       editVariants = variantsFromItem(it);
