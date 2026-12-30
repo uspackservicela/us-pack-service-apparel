@@ -40,6 +40,40 @@
   var cfg = window.USPS_CONFIG || {};
   var status = document.getElementById('status');
   function say(msg) { status.textContent = msg; }
+  // The #status line sits at the very top of the panel - far above the
+  // Save piece button on a phone, so a "Save failed" there is easy to
+  // miss. Piece-save messages ALSO land in #item-save-msg, right under
+  // the button, colored red on failure / green on success.
+  var itemSaveMsg = document.getElementById('item-save-msg');
+  function sayItem(msg, isErr) {
+    say(msg);
+    if (itemSaveMsg) {
+      itemSaveMsg.textContent = msg;
+      itemSaveMsg.className = 'save-msg ' + (isErr ? 'err' : 'ok');
+    }
+  }
+  // ---------- session guard ----------
+  // The database only lets a LOGGED-IN admin write; everyone else can
+  // read but every save/upload is refused with "new row violates
+  // row-level security policy". If this page sits open until the
+  // login session dies, saves start failing exactly like that while
+  // the pieces still load - it looks like the site "isn't updating".
+  // So: before a save, confirm the session is alive (refreshing it
+  // if we can), and translate any auth/RLS refusal into plain words.
+  var SESSION_MSG = 'Your login session expired - log out and back in, then try again.';
+  function isAuthError(err) {
+    var m = (err && err.message) || '';
+    return /row-level security|jwt|not authenticated|permission denied/i.test(m);
+  }
+  function ensureSession() {
+    if (!db || !db.auth) return Promise.resolve(false);
+    return db.auth.getSession().then(function (r) {
+      if (r && r.data && r.data.session) return true;
+      return db.auth.refreshSession().then(function (r2) {
+        return !!(r2 && r2.data && r2.data.session);
+      });
+    }).catch(function () { return false; });
+  }
   function setDash(id, n) {
     var el = document.getElementById(id);
     if (el) el.textContent = (n == null ? '-' : String(n));
@@ -446,9 +480,13 @@
       say('Uploading color photo...');
       var ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
       var path = 'items/' + Date.now() + '-c' + idx + '.' + ext;
-      db.storage.from('apparel-photos').upload(path, f).then(function (r) {
+      ensureSession().then(function (ok) {
+        if (!ok) { btn.disabled = false; say(SESSION_MSG); return; }
+        return db.storage.from('apparel-photos').upload(path, f);
+      }).then(function (r) {
+        if (!r) return;
         btn.disabled = false;
-        if (r.error) { say('Upload failed: ' + r.error.message); return; }
+        if (r.error) { say(isAuthError(r.error) ? SESSION_MSG : 'Upload failed: ' + r.error.message); return; }
         var url = db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl;
         editVariants[idx].image = url;
         if (!editMedia.some(function (m) { return m.u === url; })) {
@@ -502,8 +540,16 @@
   document.getElementById('item-save').addEventListener('click', function () {
     var btn = this;
     var name = document.getElementById('item-name').value.trim();
-    if (!name) { say('Give the piece a name first.'); return; }
+    if (!name) { sayItem('Give the piece a name first.', true); return; }
     btn.disabled = true;
+    sayItem('Checking your login...');
+    ensureSession().then(function (ok) {
+      if (!ok) { btn.disabled = false; sayItem(SESSION_MSG, true); return; }
+      doItemSave(btn, name);
+    });
+  });
+
+  function doItemSave(btn, name) {
     var picked = Array.prototype.slice.call(document.getElementById('item-media').files);
     var images = picked.filter(function (f) { return f.type.indexOf('image') === 0; });
     var videos = picked.filter(function (f) { return f.type.indexOf('video') === 0; });
@@ -513,12 +559,12 @@
     var added = [];
     function uploadNext(i) {
       if (i >= jobs.length) { finishSave(); return; }
-      say('Uploading ' + (i + 1) + ' of ' + jobs.length + '...');
+      sayItem('Uploading ' + (i + 1) + ' of ' + jobs.length + '...');
       var job = jobs[i];
       var ext = (job.f.name.split('.').pop() || 'bin').toLowerCase();
       var path = 'items/' + Date.now() + '-' + i + '.' + ext;
       db.storage.from('apparel-photos').upload(path, job.f).then(function (r) {
-        if (r.error) { say('Upload failed: ' + r.error.message); btn.disabled = false; return; }
+        if (r.error) { sayItem(isAuthError(r.error) ? SESSION_MSG : 'Upload failed: ' + r.error.message, true); btn.disabled = false; return; }
         added.push({ t: job.t, u: db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl });
         uploadNext(i + 1);
       });
@@ -549,14 +595,14 @@
       }
       q.then(function (r) {
         btn.disabled = false;
-        if (r.error) { say('Save failed: ' + r.error.message); return; }
-        say('Saved - "' + name + '" is live. Form is clear, add the next one.');
+        if (r.error) { sayItem(isAuthError(r.error) ? SESSION_MSG : 'Save failed: ' + r.error.message, true); return; }
+        sayItem('Saved - "' + name + '" is live. Form is clear, add the next one.');
         clearForm();
         loadItems();
       });
     }
     if (jobs.length) uploadNext(0); else finishSave();
-  });
+  }
 
   // ---------- your pieces: filter, drag + button reorder ----------
   // The list can be narrowed to one category with the chips on top.
@@ -787,7 +833,7 @@
     var path = 'hero/' + Date.now() + '.' + ext;
     db.storage.from('apparel-photos').upload(path, f).then(function (r) {
       btn.disabled = false;
-      if (r.error) { say('Upload failed: ' + r.error.message); return; }
+      if (r.error) { say(isAuthError(r.error) ? SESSION_MSG : 'Upload failed: ' + r.error.message); return; }
       heroRow.u = db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl;
       renderHeroCard();
       document.getElementById('hero-upload').value = '';
@@ -868,7 +914,7 @@
     var path = 'lookbook/' + Date.now() + '.' + ext;
     db.storage.from('apparel-photos').upload(path, f).then(function (r) {
       btn.disabled = false;
-      if (r.error) { say('Upload failed: ' + r.error.message); return; }
+      if (r.error) { say(isAuthError(r.error) ? SESSION_MSG : 'Upload failed: ' + r.error.message); return; }
       var url = db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl;
       lookRows.push({ u: url, c: '' });
       renderLookRows();
@@ -982,7 +1028,7 @@
       var path = 'tiles/' + Date.now() + '.' + ext;
       db.storage.from('apparel-photos').upload(path, f).then(function (r) {
         btn.disabled = false;
-        if (r.error) { say('Upload failed: ' + r.error.message); return; }
+        if (r.error) { say(isAuthError(r.error) ? SESSION_MSG : 'Upload failed: ' + r.error.message); return; }
         tilePins[canonTileCat(pin)] = db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl;
         renderTileRows();
         say('Photo pinned to ' + pin + ' - now tap Save collection tiles.');
@@ -1009,7 +1055,7 @@
       var bpath = 'tiles/' + Date.now() + '.' + bext;
       db.storage.from('apparel-photos').upload(bpath, bf).then(function (r) {
         bbtn.disabled = false;
-        if (r.error) { say('Upload failed: ' + r.error.message); return; }
+        if (r.error) { say(isAuthError(r.error) ? SESSION_MSG : 'Upload failed: ' + r.error.message); return; }
         tileBases[canonTileCat(baseUp)] = db.storage.from('apparel-photos').getPublicUrl(bpath).data.publicUrl;
         renderTileRows();
         say('Base photo set for ' + baseUp + ' - now tap Save collection tiles.');
@@ -1167,7 +1213,7 @@
     var path = 'content/' + Date.now() + '.' + ext;
     db.storage.from('apparel-photos').upload(path, file).then(function (r) {
       btn.disabled = false;
-      if (r.error) { say('Upload failed: ' + r.error.message); return; }
+      if (r.error) { say(isAuthError(r.error) ? SESSION_MSG : 'Upload failed: ' + r.error.message); return; }
       done(db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl);
     });
   }

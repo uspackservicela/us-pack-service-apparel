@@ -7,7 +7,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="admin-icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Apparel Admin">
-<link rel="stylesheet" href="style.css?v=35">
+<link rel="stylesheet" href="style.css?v=36">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=30"></script>
 </head>
@@ -51,8 +51,8 @@
       <label>Category — tap one</label>
       <div class="chip-row" id="item-cat-chips"></div>
       <select id="item-category" class="hidden" tabindex="-1" aria-hidden="true"></select>
-      <label>Sizes (comma separated)</label>
-      <input id="item-sizes" type="text" placeholder="S, M, L, XL">
+      <label>Sizes / options (comma separated - as many as you need)</label>
+      <input id="item-sizes" type="text" placeholder="S, M, L, XL - or iPhone 17, iPhone 17 Pro, iPhone 17 Pro Max">
       <label>Details</label>
       <textarea id="item-details" placeholder="Heavyweight fleece. Small chest hit, full back print."></textarea>
       <label>Photos + videos — drag the thumbnails to reorder; the first photo is the cover</label>
@@ -65,6 +65,7 @@
       <label class="check"><input type="checkbox" id="item-new"> Mark as NEW</label>
       <label class="check"><input type="checkbox" id="item-sold"> Sold out</label>
       <button class="btn btn-dark" id="item-save" style="margin-top:14px">Save piece</button>
+      <p id="item-save-msg" class="save-msg" role="status"></p>
       <button class="btn btn-line" id="item-clear" style="margin-top:14px">Clear form</button>
     </div>
     </div>
@@ -186,6 +187,6 @@
     </div>
   </div>
 </div>
-<script src="admin.js?v=32"></script>
+<script src="admin.js?v=33"></script>
 </body>
 </html>

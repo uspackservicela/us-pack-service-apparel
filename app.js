@@ -526,7 +526,11 @@
     if (parts.length === 1 && /\s/.test(parts[0])) {
       parts = parts[0].split(/\s+/).filter(function (s) { return s; });
     }
-    return parts.length > 8 ? [] : parts;
+    // No cap on the number of options: phone cases carry one option
+    // per phone model (8+ long names), and a cap here used to silently
+    // hide ALL sizes on the piece's page once a list passed 8 entries -
+    // the piece looked like it never updated.
+    return parts;
   }
   function angleLabel(i) { return i === 0 ? 'Front' : (i === 1 ? 'Back' : 'View ' + (i + 1)); }
   function syncModalUI() {
