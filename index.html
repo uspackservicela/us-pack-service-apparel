@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Archivo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=37">
+<link rel="stylesheet" href="style.css?v=38">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=30"></script>
 </head>
@@ -62,7 +62,7 @@
       <div class="drawer-cats" id="drawer-cats"></div>
     </div>
     <a href="#new">New Drops</a>
-    <a href="#closet">Sossa's Closet</a>
+    <a href="#/closet">Sossa's Closet</a>
     <a href="#/about">About</a>
     <a href="#/faq">FAQ</a>
     <a href="#calendar">Drop Calendar</a>
@@ -142,8 +142,9 @@
 
 <section id="closet" class="section">
   <h3 class="sec-title">- SOSSA'S CLOSET -</h3>
-  <p class="closet-note">Designer pieces from my own rotation — worn and new. When it's gone, it's gone.</p>
+  <p class="closet-note">Out of my own closet — my pieces, my rotation, worn and new. When it's gone, it's gone.</p>
   <div class="rail" id="closet-row"><div class="closet-soon-block"><div class="closet-soon-title">Coming Soon</div><div class="closet-soon-line">The rotation opens soon.</div></div></div>
+  <p class="view-all-row hidden" id="closet-viewall-row"><a class="view-all" href="#/closet">View all &#8594;</a></p>
 </section>
 
 <section id="calendar" class="section">
@@ -189,6 +190,16 @@
       <a class="ig-link" href="https://ig.me/m/uspackservicela" target="_blank" rel="noopener">@uspackservicela</a>
       so you see them first.</p>
   </div>
+</section>
+</main>
+
+<!-- ================= SOSSA'S CLOSET VIEW ================= -->
+<main id="view-closet" class="pageview hidden">
+<section class="section">
+  <a class="back-link" href="#/">- BACK -</a>
+  <h3 class="sec-title">- SOSSA'S CLOSET -</h3>
+  <p class="closet-note">Out of my own closet — my pieces, my rotation, worn and new. When it's gone, it's gone.</p>
+  <div class="grid" id="closet-grid"></div>
 </section>
 </main>
 
@@ -245,7 +256,7 @@
     <div class="foot-col">
       <h5>The House</h5>
       <a href="#collections">Collections</a>
-      <a href="#closet">Sossa's Closet</a>
+      <a href="#/closet">Sossa's Closet</a>
       <a href="#/about">About</a>
       <a href="#/faq">FAQ</a>
       <a href="#calendar">Drop Calendar</a>
@@ -331,6 +342,6 @@
   <button class="install-guide-x" id="install-guide-x" aria-label="Dismiss">&times;</button>
 </div>
 
-<script src="app.js?v=34"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>

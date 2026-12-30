@@ -55,6 +55,14 @@
   function canonCat(c) {
     return (c === "Women's" || c === 'USPS Ladies') ? "Women's" : c;
   }
+  // Sossa's Closet pieces are ordinary items in their own category.
+  // They get their own slider section and their own page, and never
+  // mix into the shop grid, the category filters, search, or the
+  // New Drops / Accessories rails.
+  var CLOSET_CAT = "Sossa's Closet";
+  function isCloset(item) {
+    return !!item && canonCat(item.category) === CLOSET_CAT;
+  }
   var ACC_MOCKUPS = [
     { img: 'img-acc-beanie.webp', name: 'Beanie' },
     { img: 'img-acc-trucker-cap.webp', name: 'Trucker Cap' },
@@ -203,17 +211,19 @@
     size = size || '';
     color = color || '';
     qty = Math.max(1, Math.min(9, qty || 1));
+    var oneOfOne = isCloset(item);
+    if (oneOfOne) qty = 1; // closet pieces exist once - never more
     var found = cart.filter(function (l) {
       return String(l.id) === String(item.id) && (l.size || '') === size && (l.color || '') === color;
     })[0];
-    if (found) found.qty += qty;
+    if (found) { if (!oneOfOne) found.qty += qty; }
     else {
       var img = coverOf(item);
       if (color) {
         var v = variantsOf(item).filter(function (x) { return x.label === color; })[0];
         if (v) img = v.image;
       }
-      cart.push({ id: item.id, name: item.name, price: priceNum(item.price), size: size, color: color, qty: qty, image: img });
+      cart.push({ id: item.id, name: item.name, price: priceNum(item.price), size: size, color: color, qty: qty, image: img, closet: oneOfOne ? 1 : 0 });
     }
     saveCart();
     renderCart();
@@ -230,9 +240,11 @@
       return '<div class="cart-line">' + thumb +
         '<div class="cart-info"><div class="cart-name">' + esc(l.name) + '</div>' +
         '<div class="cart-meta">' + meta + '</div>' +
-        '<div class="cart-qty"><button data-dec="' + i + '" aria-label="One less">&#8722;</button>' +
-        '<span>' + l.qty + '</span>' +
-        '<button data-inc="' + i + '" aria-label="One more">+</button></div></div>' +
+        '<div class="cart-qty">' + (l.closet
+          ? '<span>1</span>'
+          : '<button data-dec="' + i + '" aria-label="One less">&#8722;</button>' +
+            '<span>' + l.qty + '</span>' +
+            '<button data-inc="' + i + '" aria-label="One more">+</button>') + '</div></div>' +
         '<div class="cart-side"><button class="cart-remove" data-remove="' + i + '" aria-label="Remove from cart">&times;</button>' +
         '<div class="cart-linetotal">' + fmtPrice(priceNum(l.price) * l.qty) + '</div></div></div>';
     }).join('');
@@ -430,6 +442,7 @@
   }
   function renderGrid() {
     var list = ITEMS.filter(function (i) {
+      if (isCloset(i)) return false; // the closet lives on its own page
       if (onlyNew && !i.is_new) return false;
       if (activeCat !== 'All' && canonCat(i.category) !== activeCat) return false;
       if (query && (i.name + ' ' + (i.category || '') + ' ' + (i.details || '') + ' ' + variantsOf(i).map(function (v) { return v.label; }).join(' ')).toLowerCase().indexOf(query) === -1) return false;
@@ -438,7 +451,8 @@
     var gridEl = document.getElementById('grid');
     var gridHtml = list.map(card).join('');
     if (gridEl.innerHTML !== gridHtml) gridEl.innerHTML = gridHtml;
-    document.getElementById('empty').classList.toggle('hidden', ITEMS.length > 0);
+    document.getElementById('empty').classList.toggle('hidden',
+      ITEMS.some(function (i) { return !isCloset(i); }));
     document.getElementById('drop-count').textContent = ITEMS.length
       ? list.length + (list.length === 1 ? ' piece' : ' pieces') + ' showing' : '';
   }
@@ -511,7 +525,7 @@
   }
   function renderRails() {
     // New Drops shows only when flagged pieces exist.
-    var flagged = ITEMS.filter(function (i) { return i.is_new; }).sort(bySort);
+    var flagged = ITEMS.filter(function (i) { return i.is_new && !isCloset(i); }).sort(bySort);
     document.getElementById('new').classList.toggle('hidden', flagged.length === 0);
     var rnEl = document.getElementById('rail-new');
     var rnHtml = flagged.map(card).join('');
@@ -557,6 +571,16 @@
     // hide ALL sizes on the piece's page once a list passed 8 entries -
     // the piece looked like it never updated.
     return parts;
+  }
+  // The options a piece's page actually offers. A closet piece is
+  // one-of-one: its whole sizes value IS the single option ("EU 42",
+  // "Men's M") and must never be split into pieces by the parser.
+  function sizeOptions(item) {
+    if (isCloset(item)) {
+      var s = String((item && item.sizes) || '').trim();
+      return s ? [s] : [];
+    }
+    return sizeList(item);
   }
   function angleLabel(i) { return i === 0 ? 'Front' : (i === 1 ? 'Back' : 'View ' + (i + 1)); }
   function syncModalUI() {
@@ -651,12 +675,17 @@
     curSize = null;
     curQty = 1;
     document.getElementById('qty-num').textContent = '1';
-    var sizes = sizeList(item);
+    // One-of-one closet pieces have no quantity to pick: the row hides.
+    document.getElementById('modal-qty').classList.toggle('hidden', isCloset(item));
+    var sizes = sizeOptions(item);
     var szEl = document.getElementById('modal-sizes');
     szEl.classList.remove('need');
     if (sizes.length) {
+      // A piece with exactly one option shows it already picked -
+      // there is nothing else it could be.
+      if (sizes.length === 1) curSize = sizes[0];
       szEl.innerHTML = '<span class="size-label">Size:</span>' + sizes.map(function (s) {
-        return '<button class="size-chip" data-size="' + esc(s) + '">' + esc(s) + '</button>';
+        return '<button class="size-chip' + (sizes.length === 1 ? ' on' : '') + '" data-size="' + esc(s) + '">' + esc(s) + '</button>';
       }).join('');
     } else {
       szEl.innerHTML = '';
@@ -735,7 +764,7 @@
       document.getElementById('modal-colors').classList.add('need');
       return;
     }
-    if (sizeList(curItem).length && !curSize) {
+    if (sizeOptions(curItem).length && !curSize) {
       var err = document.getElementById('modal-error');
       err.textContent = 'Pick a size first';
       err.classList.remove('hidden');
@@ -1123,10 +1152,12 @@
   });
 
   // ---------- hash router ----------
-  // #/ = home, #/shop, #/about, #/faq, #/contact are views.
-  // Plain home anchors (#new, #closet, #collections, #calendar,
+  // #/ = home, #/shop, #/closet, #/about, #/faq, #/contact are views.
+  // #/closet is the closet's own page - it is NOT one of the shop
+  // categories and never mixes with the shop grid.
+  // Plain home anchors (#new, #collections, #calendar,
   // #stay-updated, #top) show home and scroll to the section.
-  var ROUTES = { shop: 'view-shop', about: 'view-about', faq: 'view-faq', contact: 'view-contact' };
+  var ROUTES = { shop: 'view-shop', closet: 'view-closet', about: 'view-about', faq: 'view-faq', contact: 'view-contact' };
   function currentRoute() {
     var h = location.hash.replace(/^#\/?/, '');
     return ROUTES[h] ? h : 'home';
@@ -1155,47 +1186,38 @@
   }
   window.addEventListener('hashchange', applyRoute);
 
-  // ---------- sossa's closet (owner-managed in the admin) ----------
-  // The closet reuses the lookbook_text settings value: one piece per
-  // line, photo link | Caption, where the caption carries the name,
-  // size, condition and price in the owner's own words. ONLY saved
-  // rows render as pieces — there are no built-in closet pieces.
-  // The section itself always shows: with zero saved rows the rail
-  // space carries a simple centered "Coming Soon" text block — no
-  // cards, no artwork — so the closet builds anticipation while
-  // the owner stocks it. The first saved piece replaces it with
-  // the card rail. Real
-  // photos sit in the shared 4/5 rail frame with object-fit: cover
-  // (style.css) — framing only, the files are never touched — and
-  // [data-look] still opens the full uncropped photo.
-  function parseLookbook(text) {
-    var rows = [];
-    String(text || '').split('\n').forEach(function (line) {
-      var i = line.indexOf('|');
-      var u = (i === -1 ? line : line.slice(0, i)).trim();
-      var c = i === -1 ? '' : line.slice(i + 1).trim();
-      if (u) rows.push({ u: u, c: c });
-    });
-    return rows;
-  }
-  function closetCard(r) {
-    return '<div class="card closet-card" data-look="' + esc(r.u) + '">' +
-      '<img src="' + esc(r.u) + '" alt="" loading="lazy">' +
-      (r.c ? '<div class="card-body"><div class="closet-cap">' + esc(r.c) + '</div></div>' : '') + '</div>';
+  // ---------- sossa's closet (real listings, own page) ----------
+  // Closet pieces are ordinary apparel_items in the "Sossa's Closet"
+  // category - real listings with a price and an Add to Cart, not
+  // caption cards. The home section is a slider rail of the same
+  // product cards the rest of the store uses (tap opens the piece,
+  // like any other listing); the whole rotation lives on its own
+  // page at #/closet. With no closet pieces stocked yet, the rail
+  // space carries the centered "Coming Soon" block instead. The
+  // closet used to render from the lookbook_text settings value
+  // (photo | caption lines); that mechanism is retired - the field
+  // stays in the settings row but nothing reads it for the closet.
+  function closetItems() {
+    return ITEMS.filter(isCloset).sort(bySort);
   }
   function closetSoonBlock() {
     return '<div class="closet-soon-block">' +
       '<div class="closet-soon-title">Coming Soon</div>' +
       '<div class="closet-soon-line">The rotation opens soon.</div></div>';
   }
-  function renderCloset(text) {
-    var rows = parseLookbook(text);
+  function renderCloset() {
+    var list = closetItems();
     var el = document.getElementById('closet-row');
-    var html = rows.length ?
-      rows.map(closetCard).join('') :
-      closetSoonBlock();
+    var html = list.length ? list.map(card).join('') : closetSoonBlock();
     if (el.innerHTML !== html) el.innerHTML = html;
     document.getElementById('closet').classList.remove('hidden');
+    var grid = document.getElementById('closet-grid');
+    if (grid) {
+      var ghtml = list.map(card).join('');
+      if (grid.innerHTML !== ghtml) grid.innerHTML = ghtml;
+    }
+    var va = document.getElementById('closet-viewall-row');
+    if (va) va.classList.toggle('hidden', list.length === 0);
   }
 
   // ---------- hero photo (owner-managed in the admin) ----------
@@ -1291,7 +1313,6 @@
     if (s.announcement) setMarquee(s.announcement);
     if (s.about_text) document.getElementById('about-text').textContent = s.about_text;
     renderHero(s.hero_text);
-    renderCloset(s.lookbook_text);
     parseContent(s.content_text);
     renderRails();
     parseTiles(s.tiles_text);
@@ -1308,6 +1329,7 @@
     renderGrid();
     renderRails();
     renderTiles();
+    renderCloset();
   }
   // 1) Snapshot first: the last good page, rendered synchronously.
   try {
@@ -1320,7 +1342,7 @@
       snapFP.cats = fpOf(snap.cats);
       snapFP.items = fpOf(snap.items);
       if (snap.items) ITEMS = snap.items;
-      if (snap.cats && snap.cats.length) CATS = snap.cats.slice();
+      if (snap.cats && snap.cats.length) CATS = snap.cats.filter(function (n) { return canonCat(n) !== CLOSET_CAT; });
     }
   } catch (e) {}
   if (snap.settings) applySettings(snap.settings);
@@ -1329,6 +1351,7 @@
   renderChips();
   renderGrid();
   renderRails();
+  renderCloset();
   renderCart();
   renderCalendar();
   applyRoute();
@@ -1351,7 +1374,9 @@
   db.from('apparel_categories').select('*').order('sort').then(function (r) {
     if (r.data && r.data.length) {
       applyFresh('cats', r.data.map(function (c) { return c.name; }), function (names) {
-        CATS = names.slice();
+        // The closet category exists in the table for the admin, but
+        // it is not a shop collection: no tile, no chip, no drawer link.
+        CATS = names.filter(function (n) { return canonCat(n) !== CLOSET_CAT; });
         renderDrawerCats(); renderTiles(); renderChips();
       });
     }
