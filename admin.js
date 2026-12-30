@@ -35,7 +35,8 @@
   // to the old cache-busting reload. The gesture's direction is
   // decided from its first real movement: a sideways swipe is never
   // a pull, and pulls that start inside a fixed overlay (the
-  // editor sheet, the draft bar) or a scrollable sub-area are
+  // editor sheet, the draft bar) or a scrollable sub-area - a
+  // vertical scroller, or a horizontal rail/gallery - are
   // ignored, so normal use is never hijacked.
   (function () {
     var THRESHOLD = 72;
@@ -56,6 +57,7 @@
         if (s.position === 'fixed') return true;
         if ((s.overflowY === 'auto' || s.overflowY === 'scroll') &&
             el.scrollHeight > el.clientHeight) return true;
+        if (s.overflowX === 'auto' || s.overflowX === 'scroll') return true;
         el = el.parentElement;
       }
       return false;
@@ -292,6 +294,12 @@
   }
   function isClosetCat(c) {
     return normCatName(c) === "Sossa's Closet";
+  }
+  // Display name for the closet category: it renders as "Sossa's
+  // Collection" wherever a person reads it (chips, list rows).
+  // The stored category value does not change - labels only.
+  function catDisplay(c) {
+    return isClosetCat(c) ? "Sossa's Collection" : c;
   }
   // The closet page's own sections, and the same detect-from-the-
   // rows support test as focal/hidden for the closet_cat column
@@ -875,7 +883,7 @@
       if (r.data && r.data.length) CATS = r.data.map(function (c) { return c.name; });
       setDash('dash-cats', CATS.length);
       document.getElementById('item-category').innerHTML = CATS.map(function (c) {
-        return '<option value="' + esc(c) + '">' + esc(c) + '</option>';
+        return '<option value="' + esc(c) + '">' + esc(catDisplay(c)) + '</option>';
       }).join('');
       renderCatChips();
       if (typeof renderItems === 'function' && window._items) renderItems();
@@ -894,7 +902,7 @@
     if (!cur && CATS.length) cur = CATS[0];
     box.innerHTML = CATS.map(function (c) {
       return '<button type="button" class="chip' + (c === cur ? ' on' : '') +
-        '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
+        '" data-cat="' + esc(c) + '">' + esc(catDisplay(c)) + '</button>';
     }).join('');
     renderClosetSection();
     renderCondition();
@@ -1374,7 +1382,7 @@
       var n = c === 'All' ? items.length
         : items.filter(function (i) { return (i.category || '') === c; }).length;
       return '<button type="button" class="chip' + (itemFilter === c ? ' on' : '') +
-        '" data-filter="' + esc(c) + '">' + esc(c) + ' <span class="cnt">' + n + '</span></button>';
+        '" data-filter="' + esc(c) + '">' + esc(catDisplay(c)) + ' <span class="cnt">' + n + '</span></button>';
     }).join('');
   }
   function coverOf(i) {
@@ -1394,7 +1402,7 @@
       if (cov && cov.t === 'vid') photo = '<video src="' + esc(cov.u) + '" muted playsinline></video>';
       else if (cov) photo = '<img src="' + esc(cov.u) + '" alt=""' + (i.focal ? ' style="object-position:' + esc(i.focal) + '"' : '') + '>';
       else photo = '<div class="pcard-nophoto">No photo yet</div>';
-      var meta = esc(i.category || '') + (i.is_new ? ' - NEW' : '') +
+      var meta = esc(catDisplay(i.category || '')) + (i.is_new ? ' - NEW' : '') +
         ((i.variants && i.variants.length) ? ' - ' + i.variants.length + ' COLORS' : '');
       return '<div class="admin-item pcard' + (i.sold_out ? ' is-sold' : '') + (i.hidden ? ' is-hidden' : '') + '" data-row-id="' + i.id + '">' +
         '<div class="pcard-photo" data-edit="' + i.id + '" role="button" aria-label="Edit ' + esc(i.name) + '">' + photo +
@@ -1420,8 +1428,8 @@
         '</div></div>';
     }).join('') || ('<p class="note">' + (all.length
       ? (itemSearch
-        ? 'No pieces match "' + esc(itemSearch) + '"' + (itemFilter !== 'All' ? ' in ' + esc(itemFilter) : '') + '.'
-        : 'Nothing in ' + esc(itemFilter) + ' yet.')
+        ? 'No pieces match "' + esc(itemSearch) + '"' + (itemFilter !== 'All' ? ' in ' + esc(catDisplay(itemFilter)) : '') + '.'
+        : 'Nothing in ' + esc(catDisplay(itemFilter)) + ' yet.')
       : 'No pieces yet - add your first one with the Add a piece button.') + '</p>');
   }
   function applyVisibleOrder(newVis) {
@@ -1847,7 +1855,7 @@
         '<input type="text" data-look-cap="' + i + '" value="' + esc(r.c) + '" placeholder="Caption">' +
         '<button type="button" class="btn btn-danger card-btn" data-look-del="' + i + '">Delete this photo</button>' +
         '</div></div>';
-    }).join('') || '<p class="note">No closet pieces yet - add a row or upload a photo.</p>';
+    }).join('') || '<p class="note">No collection pieces yet - add a row or upload a photo.</p>';
   }
   document.getElementById('look-rows').addEventListener('input', function (e) {
     var ui = e.target.getAttribute('data-look-url');
@@ -1882,7 +1890,7 @@
       lookRows.push({ u: url, c: '' });
       renderLookRows();
       document.getElementById('look-upload').value = '';
-      say('Photo uploaded and added to the closet list - give it a caption, then Save closet.');
+      say('Photo uploaded and added to the collection list - give it a caption, then Save collection.');
     });
   });
   document.getElementById('look-save').addEventListener('click', function () {
@@ -1890,7 +1898,7 @@
       return r.u.trim() + (r.c.trim() ? ' | ' + r.c.trim() : '');
     });
     db.from('apparel_settings').update({ lookbook_text: lines.join('\n') }).eq('id', 1).then(function (r) {
-      say(r.error ? 'Save failed: ' + r.error.message : 'Closet saved - the home page shows the new pieces.');
+      say(r.error ? 'Save failed: ' + r.error.message : 'Collection saved - the home page shows the new pieces.');
     });
   });
 

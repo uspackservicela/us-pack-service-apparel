@@ -236,6 +236,14 @@
   function isCloset(item) {
     return !!item && isClosetCat(item.category);
   }
+  // Display name for the closet category: the section renders as
+  // "Sossa's Collection" everywhere a person reads it (card
+  // eyebrow included). The stored category value (CLOSET_CAT)
+  // does not change - this only maps the label at render time.
+  var CLOSET_DISPLAY = "Sossa's Collection";
+  function catDisplay(c) {
+    return isClosetCat(c) ? CLOSET_DISPLAY : c;
+  }
   // The shop's category list with the closet stripped out. Every
   // renderer that turns categories into UI runs its list through
   // this itself, so the closet cannot reappear as a tile, a chip
@@ -690,7 +698,7 @@
       '<div class="card-body"><div class="card-name">' + esc(item.name) + '</div>' +
       (item.price ? '<div class="card-price">' + esc(item.price) + '</div>' : '') +
       (vcount > 1 ? '<div class="card-colors">+' + vcount + ' colors</div>' : '') +
-      (item.category ? '<div class="card-cat">' + esc(item.category) + '</div>' : '') +
+      (item.category ? '<div class="card-cat">' + esc(catDisplay(item.category)) + '</div>' : '') +
       '</div></div>';
   }
   function renderGrid() {
@@ -1059,6 +1067,8 @@
     // top of the card with the first photo showing.
     var mcard = document.querySelector('#modal .modal-card');
     if (mcard) mcard.scrollTop = 0;
+    var mbody = document.querySelector('#modal .modal-body');
+    if (mbody) mbody.scrollTop = 0;
   }
   function closeModal() {
     document.querySelectorAll('#modal-media video').forEach(function (v) { v.pause(); });
