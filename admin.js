@@ -1,5 +1,28 @@
 // US Pack Service - Apparel owner admin. All changes go straight to your own project.
 (function () {
+  // ---------- wrong-repo tripwire ----------
+  // If these admin files ever get uploaded into the OTHER site's
+  // repo, the admin still opens (both shops share one database),
+  // but nothing lines up with the shop a visitor sees. Shout about
+  // it at the very top. On the right host - and on localhost /
+  // file:// previews - nothing shows and nothing changes.
+  var SITE_ID = 'apparel';
+  var SITE_LABEL = 'APPAREL';
+  var OTHER_LABEL = 'MENU';
+  var OTHER_HOST = 'us-pack-service.uspackservicela.workers.dev';
+  (function () {
+    var h = location.hostname || '';
+    if (!h || h === 'localhost' || h === '127.0.0.1' || location.protocol === 'file:') return;
+    if (h !== OTHER_HOST) return;
+    var bar = document.createElement('div');
+    bar.id = 'tripwire-banner';
+    bar.textContent = '⚠ These are the ' + SITE_LABEL + ' admin files on the ' + OTHER_LABEL +
+      ' address — wrong repo. Nothing here will work right until the correct files are uploaded.';
+    bar.style.cssText = 'background:#ff4d00;color:#fff;font:800 15px/1.45 Archivo,system-ui,sans-serif;' +
+      'text-align:center;padding:12px 16px;position:sticky;top:0;z-index:99999;';
+    if (document.body) document.body.insertBefore(bar, document.body.firstChild);
+  })();
+
   // Pull-to-refresh for the installed (standalone) app: iOS gives no
   // swipe-down reload there, and the page's overscroll handling
   // suppresses the browser's own — so the gesture lives here. At the
