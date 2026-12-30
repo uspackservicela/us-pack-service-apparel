@@ -169,6 +169,12 @@
   function focalSupported() {
     return (window._liveItems || []).some(function (i) { return i && ('focal' in i); });
   }
+  // Same idea for the hidden flag (the add-hidden paste): true
+  // once the column exists on apparel_items. Until then a piece
+  // carries hidden only when it is actually set - see prepRow.
+  function hiddenSupported() {
+    return (window._liveItems || []).some(function (i) { return i && ('hidden' in i); });
+  }
   function fileToDataURL(f) {
     return new Promise(function (res) {
       var r = new FileReader();
@@ -241,6 +247,12 @@
         // that IS set goes in - and if the column is missing the
         // write errors and the message below names the paste.
         if (r.focal == null && !focalSupported()) delete r.focal;
+        // Same pattern for hidden: an unset flag is left off the
+        // write entirely until the column exists, so nothing
+        // breaks; a flag that IS set goes in, and if the column
+        // is missing the write errors and the message below
+        // names the add-hidden paste.
+        if (!hiddenSupported() && !r.hidden) delete r.hidden;
         return r;
       }
       // Each staged change is struck off the draft the moment it
@@ -303,6 +315,7 @@
         publishing = false;
         var msg = (err && err.message) || 'unknown error';
         if (/focal/i.test(msg)) msg += ' — run the add-focal paste once (SQL Editor, paste add-focal.txt, Run), then tap Publish again.';
+        if (/hidden/i.test(msg)) msg += ' — run the add-hidden paste once (SQL Editor, paste add-hidden.txt, Run), then tap Publish again.';
         say('Publish hit a problem: ' + msg + ' — your draft is still saved, nothing was discarded.');
         renderDraftBar();
       });
@@ -525,10 +538,34 @@
       targets.forEach(function (t) { t.classList.remove('sec-flash'); });
     }, 1600);
   }
+  // ---------- top-level tabs ----------
+  // Pieces / Site / Messages / Email list: one tap switches the
+  // whole view instead of one endless scroll. The dashboard
+  // cells below jump through the same switcher.
+  function showTab(name) {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tab-panel]'), function (p) {
+      p.classList.toggle('hidden', p.getAttribute('data-tab-panel') !== name);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.tab-btn[data-tab]'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-tab') === name);
+    });
+    // Landing on Messages or the Email list opens its section -
+    // there is nothing else on those tabs to look at.
+    if (name === 'messages' || name === 'emails') {
+      var sec = document.querySelector('.admin-sec[data-sec="' + name + '"]');
+      if (sec) setSecOpen(sec, true);
+    }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.tab-btn[data-tab]'), function (b) {
+    b.addEventListener('click', function () { showTab(b.getAttribute('data-tab')); });
+  });
+
   Array.prototype.forEach.call(document.querySelectorAll('.dash-cell[data-goto]'), function (cell) {
     function go() {
       var h = document.getElementById(cell.getAttribute('data-goto'));
       if (!h) return;
+      var panel = h.closest ? h.closest('[data-tab-panel]') : null;
+      if (panel) showTab(panel.getAttribute('data-tab-panel'));
       openSectionFor(h);
       h.scrollIntoView({ behavior: 'smooth', block: 'start' });
       flashSection(h);
@@ -812,6 +849,7 @@
     });
     document.getElementById('item-new').checked = false;
     document.getElementById('item-sold').checked = false;
+    document.getElementById('item-hidden').checked = false;
     document.getElementById('item-media').value = '';
     editMedia = [];
     editVariants = [];
@@ -870,6 +908,7 @@
         variants: collectVariants(editVariants),
         is_new: document.getElementById('item-new').checked,
         sold_out: document.getElementById('item-sold').checked,
+        hidden: document.getElementById('item-hidden').checked,
         focal: editFocal || null
       };
       // No sort in the row on purpose: ordering is set ONLY by
@@ -918,11 +957,19 @@
   // order renumbers the sort field 10, 20, 30... across the whole
   // list and saves itself — the storefront reads that same field.
   var itemFilter = 'All';
+  var itemSearch = '';
   function visibleItems() {
     var items = window._items || [];
-    if (itemFilter === 'All') return items.slice();
-    return items.filter(function (i) { return (i.category || '') === itemFilter; });
+    return items.filter(function (i) {
+      if (itemFilter !== 'All' && (i.category || '') !== itemFilter) return false;
+      if (itemSearch && String(i.name || '').toLowerCase().indexOf(itemSearch) === -1) return false;
+      return true;
+    });
   }
+  document.getElementById('items-search').addEventListener('input', function () {
+    itemSearch = this.value.trim().toLowerCase();
+    renderItems();
+  });
   function renderFilterChips() {
     var box = document.getElementById('items-filter');
     if (!box) return;
@@ -934,23 +981,52 @@
         '" data-filter="' + esc(c) + '">' + esc(c) + ' <span class="cnt">' + n + '</span></button>';
     }).join('');
   }
+  function coverOf(i) {
+    if (i.variants && i.variants.length && i.variants[0].image) return { t: 'img', u: i.variants[0].image };
+    return (i.media || [])[0] || null;
+  }
+  function isStagedPiece(i) {
+    return isDraftInsert(i.id) || !!draft.upserts[String(i.id)];
+  }
   function renderItems() {
     renderFilterChips();
     var vis = visibleItems();
     var all = window._items || [];
     document.getElementById('items-list').innerHTML = vis.map(function (i, vi) {
-      return '<div class="admin-item" data-row-id="' + i.id + '">' +
+      var cov = coverOf(i);
+      var photo;
+      if (cov && cov.t === 'vid') photo = '<video src="' + esc(cov.u) + '" muted playsinline></video>';
+      else if (cov) photo = '<img src="' + esc(cov.u) + '" alt=""' + (i.focal ? ' style="object-position:' + esc(i.focal) + '"' : '') + '>';
+      else photo = '<div class="pcard-nophoto">No photo yet</div>';
+      var meta = esc(i.category || '') + (i.is_new ? ' - NEW' : '') +
+        ((i.variants && i.variants.length) ? ' - ' + i.variants.length + ' COLORS' : '');
+      return '<div class="admin-item pcard' + (i.sold_out ? ' is-sold' : '') + (i.hidden ? ' is-hidden' : '') + '" data-row-id="' + i.id + '">' +
+        '<div class="pcard-photo" data-edit="' + i.id + '" role="button" aria-label="Edit ' + esc(i.name) + '">' + photo +
         '<span class="drag-handle" data-drag-handle aria-label="Drag to reorder" title="Drag to reorder">&#10495;</span>' +
-        '<span class="admin-item-main"><strong>' + esc(i.name) + '</strong> ' + esc(i.price || '') +
-        '<br><span class="note">' + esc(i.category || '') + (i.sold_out ? ' - SOLD OUT' : '') + (i.is_new ? ' - NEW' : '') + ((i.variants && i.variants.length) ? ' - ' + i.variants.length + ' COLORS' : '') + '</span></span>' +
-        '<span class="admin-item-btns">' +
+        (isStagedPiece(i) ? '<span class="pcard-pill">In draft</span>' : '') +
+        (i.sold_out ? '<span class="pcard-tag">Sold out</span>' : '') +
+        (i.hidden ? '<span class="pcard-tag tag-hidden">Hidden</span>' : '') +
+        '</div>' +
+        '<div class="pcard-info"><strong class="pcard-name">' + esc(i.name) + '</strong>' +
+        '<span class="pcard-price">' + esc(i.price || '') + '</span>' +
+        '<span class="note">' + meta + '</span></div>' +
+        '<div class="pcard-actions">' +
+        '<button type="button" class="btn btn-small btn-dark" data-edit="' + i.id + '">Edit</button>' +
+        '<button type="button" class="btn btn-small btn-danger" data-del="' + i.id + '">Delete</button>' +
+        '<span class="pcard-moves">' +
         '<button type="button" class="move-btn" data-move-up="' + i.id + '"' + (vi === 0 ? ' disabled' : '') + ' aria-label="Move up">&uarr;</button>' +
         '<button type="button" class="move-btn" data-move-down="' + i.id + '"' + (vi === vis.length - 1 ? ' disabled' : '') + ' aria-label="Move down">&darr;</button>' +
-        '<button class="btn btn-small btn-line" data-edit="' + i.id + '">Edit</button> ' +
-        '<button class="btn btn-small btn-danger" data-del="' + i.id + '">Delete</button></span></div>';
+        '</span></div>' +
+        '<div class="pcard-quick">' +
+        '<button type="button" class="qbtn' + (i.sold_out ? ' on' : '') + '" data-sold-toggle="' + i.id + '">Sold out</button>' +
+        '<button type="button" class="qbtn' + (i.hidden ? ' on' : '') + '" data-hide-toggle="' + i.id + '">Hidden</button>' +
+        '<button type="button" class="qbtn" data-dup="' + i.id + '">Duplicate</button>' +
+        '</div></div>';
     }).join('') || ('<p class="note">' + (all.length
-      ? 'Nothing in ' + esc(itemFilter) + ' yet.'
-      : 'No pieces yet - add your first one above.') + '</p>');
+      ? (itemSearch
+        ? 'No pieces match "' + esc(itemSearch) + '"' + (itemFilter !== 'All' ? ' in ' + esc(itemFilter) : '') + '.'
+        : 'Nothing in ' + esc(itemFilter) + ' yet.')
+      : 'No pieces yet - add your first one with the Add a piece button.') + '</p>');
   }
   function applyVisibleOrder(newVis) {
     var items = window._items || [];
@@ -992,7 +1068,7 @@
     itemFilter = chip.getAttribute('data-filter');
     renderItems();
   });
-  makeDraggable(document.getElementById('items-list'), '.admin-item', '.drag-handle', 'y', function (container) {
+  makeDraggable(document.getElementById('items-list'), '.admin-item', '.drag-handle', 'grid', function (container) {
     var byId = {};
     (window._items || []).forEach(function (i) { byId[String(i.id)] = i; });
     var newVis = Array.prototype.map.call(container.querySelectorAll('.admin-item'), function (row) {
@@ -1015,6 +1091,110 @@
       renderDraftBar();
     });
   }
+  // ---------- piece editor sheet ----------
+  // The editor lives in a slide-over sheet: tapping a piece's
+  // photo (or its Edit button) opens it filled; Add a piece
+  // opens it cleared. Closing keeps whatever is typed, exactly
+  // like the old always-on form did.
+  function openEditor(it) {
+    document.getElementById('sheet-title').textContent = it ? ('Editing: ' + (it.name || 'piece')) : 'Add a piece';
+    document.getElementById('editor-sheet').classList.remove('sheet-closed');
+    document.getElementById('sheet-scrim').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeEditor() {
+    document.getElementById('editor-sheet').classList.add('sheet-closed');
+    document.getElementById('sheet-scrim').classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+  document.getElementById('sheet-close').addEventListener('click', closeEditor);
+  document.getElementById('sheet-scrim').addEventListener('click', closeEditor);
+  document.getElementById('add-piece-btn').addEventListener('click', function () {
+    clearForm();
+    openEditor(null);
+  });
+  function fillAndOpenEditor(id) {
+    var it = (window._items || []).filter(function (i) { return String(i.id) === String(id); })[0];
+    if (!it) return;
+    document.getElementById('item-id').value = it.id;
+    document.getElementById('item-name').value = it.name || '';
+    document.getElementById('item-price').value = it.price || '';
+    document.getElementById('item-category').value = it.category || CATS[0];
+    renderCatChips();
+    document.getElementById('item-sizes').value = it.sizes || '';
+    document.getElementById('item-details').value = it.details || '';
+    document.getElementById('item-new').checked = !!it.is_new;
+    document.getElementById('item-sold').checked = !!it.sold_out;
+    document.getElementById('item-hidden').checked = !!it.hidden;
+    document.getElementById('item-media').value = '';
+    editMedia = (it.media || []).slice();
+    editVariants = variantsFromItem(it);
+    editFocal = it.focal || '';
+    renderThumbs();
+    renderVariantRows();
+    openEditor(it);
+    say('Editing "' + it.name + '" - change anything, then Save piece to draft.');
+  }
+
+  // ---------- quick actions on the grid cards ----------
+  // Sold out / Hidden flip straight from a card, no editor: the
+  // flip stages into the draft like every other piece change.
+  function rowFromItem(it) {
+    var row = {};
+    Object.keys(it).forEach(function (k) {
+      if (k !== 'id' && k !== 'sort' && k !== 'created_at') row[k] = it[k];
+    });
+    if (!('hidden' in row)) row.hidden = false;
+    if (!('focal' in row)) row.focal = null;
+    row.id = it.id;
+    return row;
+  }
+  function stageFlag(id, key) {
+    var it = findMerged(id);
+    if (!it) return;
+    var val = !it[key];
+    if (isDraftInsert(id)) {
+      draft.inserts.forEach(function (r) { if (String(r.id) === String(id)) r[key] = val; });
+    } else if (draft.upserts[String(it.id)]) {
+      draft.upserts[String(it.id)][key] = val;
+    } else {
+      var row = rowFromItem(it);
+      row[key] = val;
+      draft.upserts[String(it.id)] = row;
+    }
+    if (!saveDraft()) {
+      say('Your draft is too big to keep on this phone — publish what you have first.');
+      return;
+    }
+    applyDraftToView();
+    renderItems();
+    renderDraftBar();
+    var what = key === 'sold_out'
+      ? (val ? 'marked SOLD OUT' : 'back on sale')
+      : (val ? 'hidden' : 'visible again');
+    say('"' + it.name + '" is ' + what + ' in your draft — Publish to make it live.');
+  }
+  // Duplicate stages a copy as a brand-new draft piece at the
+  // end of its category; he renames it in the editor.
+  function duplicateItem(id) {
+    var it = findMerged(id);
+    if (!it) return;
+    var row = JSON.parse(JSON.stringify(it));
+    delete row.created_at;
+    row.id = 'draft-' + Date.now();
+    row.sort = nextSortFor(row.category);
+    draft.inserts.push(row);
+    if (draft.order) draft.order.push(row.id);
+    if (!saveDraft()) {
+      say('Your draft is too big to keep on this phone — publish what you have first.');
+      return;
+    }
+    applyDraftToView();
+    renderItems();
+    renderDraftBar();
+    say('Copy of "' + it.name + '" is in your draft — tap Edit on it to rename, then Publish.');
+  }
+
   // Deleting stages too: the piece leaves the admin list and the
   // preview right away, but the live row is only deleted when
   // the draft is published. Discarding the draft brings it back.
@@ -1043,39 +1223,26 @@
     say('"' + label + '" is in your draft to be deleted — Publish to make it final, Discard to keep it.');
   }
   document.getElementById('items-list').addEventListener('click', function (e) {
-    var mvUp = e.target.getAttribute('data-move-up');
-    var mvDn = e.target.getAttribute('data-move-down');
-    if (mvUp) { moveItem(mvUp, -1); return; }
-    if (mvDn) { moveItem(mvDn, 1); return; }
-    var edit = e.target.getAttribute('data-edit');
-    var del = e.target.getAttribute('data-del');
-    if (edit) {
-      var it = (window._items || []).filter(function (i) { return i.id === edit; })[0];
-      if (!it) return;
-      document.getElementById('item-id').value = it.id;
-      document.getElementById('item-name').value = it.name || '';
-      document.getElementById('item-price').value = it.price || '';
-      document.getElementById('item-category').value = it.category || CATS[0];
-      renderCatChips();
-      document.getElementById('item-sizes').value = it.sizes || '';
-      document.getElementById('item-details').value = it.details || '';
-      document.getElementById('item-new').checked = !!it.is_new;
-      document.getElementById('item-sold').checked = !!it.sold_out;
-      document.getElementById('item-media').value = '';
-      editMedia = (it.media || []).slice();
-      editVariants = variantsFromItem(it);
-      editFocal = it.focal || '';
-      renderThumbs();
-      renderVariantRows();
-      var addSec = document.querySelector('.admin-sec[data-sec="add"]');
-      if (addSec) setSecOpen(addSec, true);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      say('Editing "' + it.name + '" - change anything, then Save piece.');
-    }
+    if (!e.target.closest) return;
+    if (e.target.closest('.drag-handle')) return; // the handle drags; it never edits
+    var mvUp = e.target.closest('[data-move-up]');
+    if (mvUp) { moveItem(mvUp.getAttribute('data-move-up'), -1); return; }
+    var mvDn = e.target.closest('[data-move-down]');
+    if (mvDn) { moveItem(mvDn.getAttribute('data-move-down'), 1); return; }
+    var soldT = e.target.closest('[data-sold-toggle]');
+    if (soldT) { stageFlag(soldT.getAttribute('data-sold-toggle'), 'sold_out'); return; }
+    var hideT = e.target.closest('[data-hide-toggle]');
+    if (hideT) { stageFlag(hideT.getAttribute('data-hide-toggle'), 'hidden'); return; }
+    var dup = e.target.closest('[data-dup]');
+    if (dup) { duplicateItem(dup.getAttribute('data-dup')); return; }
+    var del = e.target.closest('[data-del]');
     if (del) {
-      if (!armDelete(e.target, 'item:' + del)) return;
-      stageDelete(del);
+      if (!armDelete(del, 'item:' + del.getAttribute('data-del'))) return;
+      stageDelete(del.getAttribute('data-del'));
+      return;
     }
+    var edit = e.target.closest('[data-edit]');
+    if (edit) fillAndOpenEditor(edit.getAttribute('data-edit'));
   });
 
   // ---------- contact messages (read only) ----------

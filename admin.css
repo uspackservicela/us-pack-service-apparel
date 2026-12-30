@@ -1,0 +1,103 @@
+/* US Pack Service - Apparel admin redesign.
+   Loaded by admin.html AFTER style.css: everything here is admin-only.
+   The storefront never loads this file and style.css is untouched.
+   Phone-first: a photo grid of pieces, a slide-over piece editor,
+   switches instead of dropdowns, and the draft bar pinned on screen. */
+
+/* brand type for admin headings */
+.admin-wrap h1{font-family:var(--slab);font-weight:400;letter-spacing:.02em}
+.admin-wrap h2{font-family:var(--slab);font-weight:400;letter-spacing:.02em}
+
+/* room at the bottom so the pinned draft bar never covers content */
+.admin-wrap{padding-bottom:170px}
+
+/* ---------- draft bar: pinned to the bottom of the screen ---------- */
+#draft-bar{position:fixed;left:0;right:0;bottom:0;z-index:60;margin:0;
+  border:0;border-top:3px solid var(--orange);border-radius:0;background:#fff;
+  padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+  box-shadow:0 -6px 24px rgba(0,0,0,.20)}
+#draft-bar .note{margin-bottom:8px}
+#draft-bar .btn{margin:2px 4px 2px 0}
+
+/* ---------- top-level tabs ---------- */
+.tabbar{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 18px;
+  position:sticky;top:0;z-index:30;background:var(--paper);padding:8px 0}
+.tab-btn{font-family:var(--sans);font-weight:900;letter-spacing:.07em;
+  text-transform:uppercase;font-size:13px;padding:11px 16px;
+  border:2px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}
+.tab-btn.on{background:var(--ink);color:#fff}
+.tab-btn:active{transform:scale(.97)}
+
+/* ---------- pieces: header + search ---------- */
+.pieces-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pieces-head h2{margin:0}
+#items-search{width:100%;font-family:var(--sans);font-size:16px;
+  padding:11px 12px;border:2px solid var(--ink);background:#fff;margin:10px 0 4px}
+
+/* ---------- pieces: the photo grid ---------- */
+.items-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+@media(min-width:680px){.items-grid{grid-template-columns:1fr 1fr 1fr}}
+.items-grid .admin-item{display:flex;flex-direction:column;align-items:stretch;
+  justify-content:flex-start;padding:0;margin:0;overflow:hidden;background:#fff}
+.pcard-photo{position:relative;aspect-ratio:1/1;background:var(--paper2);cursor:pointer}
+.pcard-photo img,.pcard-photo video{width:100%;height:100%;object-fit:cover}
+.pcard-nophoto{width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+  font-family:var(--sans);font-weight:800;font-size:12px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--ink2);padding:10px;text-align:center}
+.pcard-photo .drag-handle{position:absolute;top:6px;left:6px;z-index:3;
+  background:rgba(255,255,255,.94);border:2px solid var(--line);
+  width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:17px}
+.pcard-pill{position:absolute;top:6px;right:6px;z-index:3;pointer-events:none;
+  background:var(--orange);color:#fff;font-family:var(--sans);font-weight:900;
+  font-size:10px;letter-spacing:.09em;padding:4px 7px;text-transform:uppercase}
+.pcard-tag{position:absolute;left:6px;bottom:6px;z-index:3;pointer-events:none;
+  background:var(--ink);color:#fff;font-family:var(--sans);font-weight:900;
+  font-size:10px;letter-spacing:.09em;padding:4px 7px;text-transform:uppercase}
+.pcard-tag.tag-hidden{background:#fff;color:var(--ink);border:2px solid var(--ink)}
+.admin-item.is-hidden .pcard-photo img,
+.admin-item.is-hidden .pcard-photo video{opacity:.45}
+.admin-item.is-sold .pcard-name{color:var(--ink2)}
+.pcard-info{padding:10px 10px 2px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.pcard-name{font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+.pcard-price{font-weight:900;font-size:14px}
+.pcard-actions{display:flex;gap:6px;align-items:center;padding:8px 10px 4px}
+.pcard-moves{margin-left:auto;display:flex;gap:6px}
+.pcard-quick{display:flex;gap:6px;flex-wrap:wrap;padding:4px 10px 10px}
+.qbtn{font-family:var(--sans);font-weight:800;font-size:11px;letter-spacing:.05em;
+  text-transform:uppercase;padding:8px 10px;border:2px solid var(--ink);
+  background:#fff;color:var(--ink);cursor:pointer}
+.qbtn.on{background:var(--ink);color:#fff}
+.qbtn:active{transform:scale(.96)}
+
+/* ---------- piece editor: slide-over sheet ---------- */
+.sheet-scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:75}
+.editor-sheet{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);
+  background:var(--paper);z-index:80;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  box-shadow:-8px 0 30px rgba(0,0,0,.25);
+  transform:translateX(0);transition:transform .25s ease,visibility .25s}
+.editor-sheet.sheet-closed{transform:translateX(106%);visibility:hidden;pointer-events:none}
+.sheet-head{position:sticky;top:0;z-index:2;background:var(--bar);color:#fff;
+  display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;
+  border-bottom:3px solid var(--orange)}
+.sheet-head h2{font-family:var(--slab);font-weight:400;color:#fff;margin:0;font-size:16px;
+  text-transform:uppercase;min-width:0;overflow-wrap:anywhere}
+.sheet-head .btn{border-color:#fff;color:#fff;flex:0 0 auto}
+.sheet-body{padding:14px}
+.sheet-body .panel{border:0;padding:0}
+.form-group{border:2px solid var(--line);background:#fff;padding:6px 14px 14px;margin-bottom:14px}
+.form-group>h3{font-family:var(--slab);font-weight:400;text-transform:uppercase;
+  font-size:14px;letter-spacing:.03em;margin:10px 0 2px;color:var(--ink)}
+.form-group .note{margin-top:6px}
+
+/* ---------- switches (yes/no fields) ---------- */
+.check{display:flex;align-items:center;gap:10px;cursor:pointer;
+  font-family:var(--sans);font-size:14px;font-weight:700;margin:12px 0}
+.check input[type="checkbox"]{-webkit-appearance:none;appearance:none;
+  width:46px;height:26px;flex:0 0 auto;margin:0;padding:0;
+  border:2px solid var(--ink);border-radius:999px;background:#fff;
+  position:relative;cursor:pointer;transition:background .15s,border-color .15s}
+.check input[type="checkbox"]::after{content:'';position:absolute;top:2px;left:2px;
+  width:18px;height:18px;border-radius:50%;background:var(--ink);
+  transition:left .15s,background .15s}
+.check input[type="checkbox"]:checked{background:var(--orange);border-color:var(--orange)}
+.check input[type="checkbox"]:checked::after{left:22px;background:#fff}

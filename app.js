@@ -82,6 +82,20 @@
   function shopCats() {
     return CATS.filter(function (c) { return !isClosetCat(c); });
   }
+  // The owner's Hide switch (admin) flags a piece hidden: it stays
+  // in the database but must never reach the shop. Every surface
+  // renders from ITEMS, and ITEMS only ever holds visible pieces -
+  // rows are filtered where they land (applyItems and the snapshot
+  // load), so the grid, both rails, the closet rail and page,
+  // search and the modal all agree without each renderer having
+  // to re-check. Pieces saved before the hidden column existed
+  // have no flag at all and render exactly as they always did.
+  function isHidden(item) {
+    return !!item && !!item.hidden;
+  }
+  function visibleItems(rows) {
+    return (rows || []).filter(function (i) { return !isHidden(i); });
+  }
   var ACC_MOCKUPS = [
     { img: 'img-acc-beanie.webp', name: 'Beanie' },
     { img: 'img-acc-trucker-cap.webp', name: 'Trucker Cap' },
@@ -656,6 +670,7 @@
     syncModalUI();
   }
   function openModal(item) {
+    if (!item || isHidden(item)) return; // a hidden piece never opens
     curItem = item; // set first: syncModalUI reads it during setup
     var vs = variantsOf(item);
     // Colorway pieces get one slide per color, so tapping a color
@@ -1441,7 +1456,7 @@
     }
   }
   function applyItems(rows) {
-    ITEMS = rows || [];
+    ITEMS = visibleItems(rows);
     renderGrid();
     renderRails();
     renderTiles();
@@ -1457,7 +1472,7 @@
       snapFP.settings = fpOf(snap.settings);
       snapFP.cats = fpOf(snap.cats);
       snapFP.items = fpOf(snap.items);
-      if (snap.items) ITEMS = previewDraft ? mergeDraftItems(snap.items) : snap.items;
+      if (snap.items) ITEMS = visibleItems(previewDraft ? mergeDraftItems(snap.items) : snap.items);
       if (snap.cats && snap.cats.length) CATS = snap.cats.filter(function (n) { return !isClosetCat(n); });
     }
   } catch (e) {}

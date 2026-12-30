@@ -8,6 +8,7 @@
 <link rel="apple-touch-icon" href="admin-icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Apparel Admin">
 <link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="admin.css?v=1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=30"></script>
 </head>
@@ -46,71 +47,25 @@
     <p id="status"></p>
     <button class="btn btn-line btn-small" id="logout-btn">Log out</button>
 
-    <div class="admin-sec" data-sec="add">
-    <h2 class="sec-toggle" tabindex="0" role="button" aria-expanded="true">Add / edit a piece</h2>
-    <div class="sec-body">
-    <div class="panel">
-      <input type="hidden" id="item-id">
-      <label>Name</label>
-      <input id="item-name" type="text" placeholder="Back-Print Hoodie">
-      <label>Price</label>
-      <input id="item-price" type="text" placeholder="$145">
-      <label>Category — tap one</label>
-      <div class="chip-row" id="item-cat-chips"></div>
-      <select id="item-category" class="hidden" tabindex="-1" aria-hidden="true"></select>
-      <label>Sizes / options (comma separated - as many as you need)</label>
-      <input id="item-sizes" type="text" placeholder="S, M, L, XL - or iPhone 17, iPhone 17 Pro, iPhone 17 Pro Max">
-      <label>Details</label>
-      <textarea id="item-details" placeholder="Heavyweight fleece. Small chest hit, full back print."></textarea>
-      <label>Photos + videos — drag the thumbnails to reorder; the first photo is the cover</label>
-      <input id="item-media" type="file" accept="image/*,video/*" multiple>
-      <div class="thumbs" id="media-current"></div>
-      <label>Photo center — where the cover photo centers when the shop crops it square</label>
-      <div id="focal-box" class="hidden">
-        <div class="focal-frame" id="focal-frame"><img id="focal-img" alt=""><span class="focal-dot" id="focal-dot"></span></div>
-        <label>Left – right</label>
-        <input type="range" id="focal-x" min="0" max="100" value="50">
-        <label>Up – down</label>
-        <input type="range" id="focal-y" min="0" max="100" value="50">
-        <button type="button" class="btn btn-line btn-small" id="focal-reset" style="margin-top:8px">Reset — automatic center</button>
-        <p class="note" id="focal-state"></p>
+    <div class="tabbar" role="tablist">
+      <button type="button" class="tab-btn on" data-tab="pieces">Pieces</button>
+      <button type="button" class="tab-btn" data-tab="site">Site</button>
+      <button type="button" class="tab-btn" data-tab="messages">Messages</button>
+      <button type="button" class="tab-btn" data-tab="emails">Email list</button>
+    </div>
+
+    <div data-tab-panel="pieces">
+      <div class="pieces-head">
+        <h2 id="sec-items">Your pieces</h2>
+        <button type="button" class="btn btn-dark btn-small" id="add-piece-btn">+ Add a piece</button>
       </div>
-      <p class="note" id="focal-nophoto">Add a photo above and you can set where it centers.</p>
-      <label>Colors (optional)</label>
-      <p class="note" style="margin-top:0">Only for the SAME piece in more than one color - the colors live inside the one listing, and the shopper picks on the piece's page. The first color is the cover photo. For each color: name it, then pick one of the piece's photos above, paste a photo link, or upload a new photo. Leave this empty for a one-color piece.</p>
-      <div id="variant-rows"></div>
-      <button type="button" class="btn btn-line btn-small" id="variant-add" style="margin-top:10px">Add a color</button>
-      <label class="check"><input type="checkbox" id="item-new"> Mark as NEW</label>
-      <label class="check"><input type="checkbox" id="item-sold"> Sold out</label>
-      <button class="btn btn-dark" id="item-save" style="margin-top:14px">Save piece to draft</button>
-      <p id="item-save-msg" class="save-msg" role="status"></p>
-      <button class="btn btn-line" id="item-clear" style="margin-top:14px">Clear form</button>
-    </div>
-    </div>
+      <input id="items-search" type="search" placeholder="Search pieces by name" autocomplete="off">
+      <div class="chip-row" id="items-filter"></div>
+      <p class="note">Tap a photo to edit the piece. Drag the &#10495; handle on a card — or tap &uarr; &darr; — to change the order. Every change stages into your draft, and goes live when you publish.</p>
+      <div id="items-list" class="items-grid"></div>
     </div>
 
-    <div class="admin-sec" data-sec="items">
-    <h2 class="sec-toggle" id="sec-items" tabindex="0" role="button" aria-expanded="false">Your pieces</h2>
-    <div class="sec-body">
-    <div class="chip-row" id="items-filter"></div>
-    <p class="note">Drag the &#10495; handle — or tap &uarr; &darr; — to change the order. The new order stages into your draft at the top of this page, and goes live when you publish.</p>
-    <div id="items-list"></div>
-    </div>
-    </div>
-
-    <div class="admin-sec" data-sec="messages">
-    <h2 class="sec-toggle" id="sec-messages" tabindex="0" role="button" aria-expanded="false">Messages</h2>
-    <div class="sec-body">
-    <div id="messages-list"></div>
-    </div>
-    </div>
-
-    <div class="admin-sec" data-sec="emails">
-    <h2 class="sec-toggle" id="sec-emails" tabindex="0" role="button" aria-expanded="false">Email list</h2>
-    <div class="sec-body">
-    <div id="emails-list"></div>
-    </div>
-    </div>
+    <div data-tab-panel="site" class="hidden">
 
     <div class="admin-sec" data-sec="details">
     <h2 class="sec-toggle" tabindex="0" role="button" aria-expanded="false">Site details</h2>
@@ -203,8 +158,88 @@
     </div>
     </div>
     </div>
+    </div>
+
+    <div data-tab-panel="messages" class="hidden">
+    <div class="admin-sec" data-sec="messages">
+    <h2 class="sec-toggle" id="sec-messages" tabindex="0" role="button" aria-expanded="false">Messages</h2>
+    <div class="sec-body">
+    <div id="messages-list"></div>
+    </div>
+    </div>
+    </div>
+
+    <div data-tab-panel="emails" class="hidden">
+    <div class="admin-sec" data-sec="emails">
+    <h2 class="sec-toggle" id="sec-emails" tabindex="0" role="button" aria-expanded="false">Email list</h2>
+    <div class="sec-body">
+    <div id="emails-list"></div>
+    </div>
+    </div>
+    </div>
   </div>
 </div>
-<script src="admin.js?v=34"></script>
+
+<div id="sheet-scrim" class="sheet-scrim hidden"></div>
+<div id="editor-sheet" class="editor-sheet sheet-closed" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <div class="sheet-head">
+    <h2 id="sheet-title">Add a piece</h2>
+    <button type="button" class="btn btn-line btn-small" id="sheet-close">Close</button>
+  </div>
+  <div class="sheet-body">
+    <div class="panel">
+      <input type="hidden" id="item-id">
+      <div class="form-group">
+        <h3>Basics</h3>
+        <label>Name</label>
+        <input id="item-name" type="text" placeholder="Back-Print Hoodie">
+        <label>Price</label>
+        <input id="item-price" type="text" placeholder="$145">
+        <label>Category — tap one</label>
+        <div class="chip-row" id="item-cat-chips"></div>
+        <select id="item-category" class="hidden" tabindex="-1" aria-hidden="true"></select>
+      </div>
+      <div class="form-group">
+        <h3>Photos</h3>
+        <label>Photos + videos — drag the thumbnails to reorder; the first photo is the cover</label>
+        <input id="item-media" type="file" accept="image/*,video/*" multiple>
+        <div class="thumbs" id="media-current"></div>
+        <label>Photo center — where the cover photo centers when the shop crops it square</label>
+        <div id="focal-box" class="hidden">
+          <div class="focal-frame" id="focal-frame"><img id="focal-img" alt=""><span class="focal-dot" id="focal-dot"></span></div>
+          <label>Left – right</label>
+          <input type="range" id="focal-x" min="0" max="100" value="50">
+          <label>Up – down</label>
+          <input type="range" id="focal-y" min="0" max="100" value="50">
+          <button type="button" class="btn btn-line btn-small" id="focal-reset" style="margin-top:8px">Reset — automatic center</button>
+          <p class="note" id="focal-state"></p>
+        </div>
+        <p class="note" id="focal-nophoto">Add a photo above and you can set where it centers.</p>
+      </div>
+      <div class="form-group">
+        <h3>Sizes &amp; colors</h3>
+        <label>Sizes / options (comma separated - as many as you need)</label>
+        <input id="item-sizes" type="text" placeholder="S, M, L, XL - or iPhone 17, iPhone 17 Pro, iPhone 17 Pro Max">
+        <label>Colors (optional)</label>
+        <p class="note" style="margin-top:0">Only for the SAME piece in more than one color - the colors live inside the one listing, and the shopper picks on the piece's page. The first color is the cover photo. For each color: name it, then pick one of the piece's photos above, paste a photo link, or upload a new photo. Leave this empty for a one-color piece.</p>
+        <div id="variant-rows"></div>
+        <button type="button" class="btn btn-line btn-small" id="variant-add" style="margin-top:10px">Add a color</button>
+      </div>
+      <div class="form-group">
+        <h3>Details &amp; switches</h3>
+        <label>Details</label>
+        <textarea id="item-details" placeholder="Heavyweight fleece. Small chest hit, full back print."></textarea>
+        <label class="check"><input type="checkbox" id="item-new"> Mark as NEW</label>
+        <label class="check"><input type="checkbox" id="item-sold"> Sold out</label>
+        <label class="check"><input type="checkbox" id="item-hidden"> Hidden — keep it in the admin, off the shop</label>
+        <p class="note">Hiding needs the one-time add-hidden paste (SQL Editor — paste add-hidden.txt and tap Run). Until it is run, Publish will stop and remind you if a piece is set to hidden.</p>
+      </div>
+      <button class="btn btn-dark" id="item-save" style="margin-top:14px">Save piece to draft</button>
+      <p id="item-save-msg" class="save-msg" role="status"></p>
+      <button class="btn btn-line" id="item-clear" style="margin-top:14px">Clear form</button>
+    </div>
+  </div>
+</div>
+<script src="admin.js?v=35"></script>
 </body>
 </html>
