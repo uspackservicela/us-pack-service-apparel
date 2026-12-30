@@ -60,8 +60,27 @@
   // mix into the shop grid, the category filters, search, or the
   // New Drops / Accessories rails.
   var CLOSET_CAT = "Sossa's Closet";
+  // Closet-name matching is apostrophe-proof: a curly apostrophe
+  // (a phone keyboard in the admin will happily type one) or stray
+  // spaces must still read as the closet. A name that slips past
+  // this test slips past every filter below, and the closet leaks
+  // back into the shop as a tile and a filter chip.
+  function normCatName(c) {
+    return String(c == null ? '' : c).replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim();
+  }
+  function isClosetCat(c) {
+    return normCatName(c) === CLOSET_CAT;
+  }
   function isCloset(item) {
-    return !!item && canonCat(item.category) === CLOSET_CAT;
+    return !!item && isClosetCat(item.category);
+  }
+  // The shop's category list with the closet stripped out. Every
+  // renderer that turns categories into UI runs its list through
+  // this itself, so the closet cannot reappear as a tile, a chip
+  // or a drawer category even if the raw category rows change
+  // underneath them.
+  function shopCats() {
+    return CATS.filter(function (c) { return !isClosetCat(c); });
   }
   var ACC_MOCKUPS = [
     { img: 'img-acc-beanie.webp', name: 'Beanie' },
@@ -158,7 +177,7 @@
   });
   function renderDrawerCats() {
     var el = document.getElementById('drawer-cats');
-    var html = CATS.map(function (c) {
+    var html = shopCats().map(function (c) {
       return '<a href="#/shop" data-drawer-cat="' + esc(c) + '">' + esc(c) + '</a>';
     }).join('');
     if (el.innerHTML !== html) el.innerHTML = html;
@@ -338,6 +357,7 @@
       var pin = (parts[1] || '').trim();
       var base = (parts[2] || '').trim();
       if (!c) return;
+      if (isClosetCat(c)) return; // the closet is never a collection tile - a tiles_text line cannot resurrect it
       if (pin) TILE_PINS[canonCat(c)] = pin;
       if (base) TILE_BASES[canonCat(c)] = base;
     });
@@ -350,7 +370,7 @@
   }
   function renderTiles() {
     var el = document.getElementById('tiles');
-    var html = CATS.map(function (c) {
+    var html = shopCats().map(function (c) {
       var img = tileImgFor(c);
       var pic = img ? '<img src="' + esc(img) + '" alt="' + esc(c) + ' collection" loading="lazy">'
                      : '<img src="logo.png" alt="" class="tile-logo">';
@@ -382,7 +402,7 @@
     else setCat(f || 'All');
   }
   function renderChips() {
-    var names = ['All', 'New'].concat(CATS);
+    var names = ['All', 'New'].concat(shopCats());
     var el = document.getElementById('shop-chips');
     var html = names.map(function (c) {
       var on = (c === 'New') ? onlyNew : (!onlyNew && canonCat(c) === activeCat);
@@ -1342,7 +1362,7 @@
       snapFP.cats = fpOf(snap.cats);
       snapFP.items = fpOf(snap.items);
       if (snap.items) ITEMS = snap.items;
-      if (snap.cats && snap.cats.length) CATS = snap.cats.filter(function (n) { return canonCat(n) !== CLOSET_CAT; });
+      if (snap.cats && snap.cats.length) CATS = snap.cats.filter(function (n) { return !isClosetCat(n); });
     }
   } catch (e) {}
   if (snap.settings) applySettings(snap.settings);
@@ -1376,7 +1396,7 @@
       applyFresh('cats', r.data.map(function (c) { return c.name; }), function (names) {
         // The closet category exists in the table for the admin, but
         // it is not a shop collection: no tile, no chip, no drawer link.
-        CATS = names.filter(function (n) { return canonCat(n) !== CLOSET_CAT; });
+        CATS = names.filter(function (n) { return !isClosetCat(n); });
         renderDrawerCats(); renderTiles(); renderChips();
       });
     }
