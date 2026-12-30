@@ -105,7 +105,9 @@
     var t = (text || 'LIMITED RELEASES - NO RESTOCKS').toUpperCase();
     var chunk = '';
     for (var i = 0; i < 6; i++) chunk += '<span>' + esc(t) + '</span><span class="dot">&#9679;</span><span>USPS BY SOSSA</span><span class="dot">&#9679;</span><span>LOS ANGELES</span><span class="dot">&#9679;</span>';
-    document.getElementById('marquee-track').innerHTML = chunk + chunk;
+    var mt = document.getElementById('marquee-track');
+    var mhtml = chunk + chunk;
+    if (mt.innerHTML !== mhtml) mt.innerHTML = mhtml;
   }
   setMarquee();
 
@@ -147,9 +149,11 @@
     if (e.key === 'Escape') { closeDrawer(); closeCartDrawer(); closeLightbox(); closeSearch(); }
   });
   function renderDrawerCats() {
-    document.getElementById('drawer-cats').innerHTML = CATS.map(function (c) {
+    var el = document.getElementById('drawer-cats');
+    var html = CATS.map(function (c) {
       return '<a href="#/shop" data-drawer-cat="' + esc(c) + '">' + esc(c) + '</a>';
     }).join('');
+    if (el.innerHTML !== html) el.innerHTML = html;
   }
   document.getElementById('drawer-cats').addEventListener('click', function (e) {
     var a = e.target.closest('[data-drawer-cat]'); if (a) goShop(a.getAttribute('data-drawer-cat'));
@@ -333,13 +337,15 @@
     return TILE_IMG[c] || TILE_IMG[key] || '';
   }
   function renderTiles() {
-    document.getElementById('tiles').innerHTML = CATS.map(function (c) {
+    var el = document.getElementById('tiles');
+    var html = CATS.map(function (c) {
       var img = tileImgFor(c);
       var pic = img ? '<img src="' + esc(img) + '" alt="' + esc(c) + ' collection" loading="lazy">'
                      : '<img src="logo.png" alt="" class="tile-logo">';
       return '<button class="tile" data-cat="' + esc(c) + '">' +
         pic + '<span>' + esc(c) + '</span></button>';
     }).join('');
+    if (el.innerHTML !== html) el.innerHTML = html;
   }
   document.getElementById('tiles').addEventListener('click', function (e) {
     var t = e.target.closest('[data-cat]'); if (!t) return;
@@ -365,10 +371,12 @@
   }
   function renderChips() {
     var names = ['All', 'New'].concat(CATS);
-    document.getElementById('shop-chips').innerHTML = names.map(function (c) {
+    var el = document.getElementById('shop-chips');
+    var html = names.map(function (c) {
       var on = (c === 'New') ? onlyNew : (!onlyNew && canonCat(c) === activeCat);
       return '<button class="chip' + (on ? ' on' : '') + '" data-chip="' + esc(c) + '">' + esc(c) + '</button>';
     }).join('');
+    if (el.innerHTML !== html) el.innerHTML = html;
   }
   document.getElementById('shop-chips').addEventListener('click', function (e) {
     var b = e.target.closest('[data-chip]'); if (!b) return;
@@ -427,7 +435,9 @@
       if (query && (i.name + ' ' + (i.category || '') + ' ' + (i.details || '') + ' ' + variantsOf(i).map(function (v) { return v.label; }).join(' ')).toLowerCase().indexOf(query) === -1) return false;
       return true;
     });
-    document.getElementById('grid').innerHTML = list.map(card).join('');
+    var gridEl = document.getElementById('grid');
+    var gridHtml = list.map(card).join('');
+    if (gridEl.innerHTML !== gridHtml) gridEl.innerHTML = gridHtml;
     document.getElementById('empty').classList.toggle('hidden', ITEMS.length > 0);
     document.getElementById('drop-count').textContent = ITEMS.length
       ? list.length + (list.length === 1 ? ' piece' : ' pieces') + ' showing' : '';
@@ -503,12 +513,16 @@
     // New Drops shows only when flagged pieces exist.
     var flagged = ITEMS.filter(function (i) { return i.is_new; }).sort(bySort);
     document.getElementById('new').classList.toggle('hidden', flagged.length === 0);
-    document.getElementById('rail-new').innerHTML = flagged.map(card).join('');
+    var rnEl = document.getElementById('rail-new');
+    var rnHtml = flagged.map(card).join('');
+    if (rnEl.innerHTML !== rnHtml) rnEl.innerHTML = rnHtml;
     // Featured rails are always visible: real product cards once the
     // category has products, mockup teaser cards until then.
     var acc = ITEMS.filter(function (i) { return i.category === 'Accessories'; }).sort(bySort);
     var teasers = acc.length ? [] : visibleTeasers();
-    document.getElementById('rail-acc').innerHTML = acc.length ? acc.map(card).join('') : teasers.map(viewCard).join('');
+    var raEl = document.getElementById('rail-acc');
+    var raHtml = acc.length ? acc.map(card).join('') : teasers.map(viewCard).join('');
+    if (raEl.innerHTML !== raHtml) raEl.innerHTML = raHtml;
     // If every teaser is hidden and no real pieces exist, the whole
     // Accessories section folds away instead of showing an empty rail.
     document.getElementById('accessories').classList.toggle('hidden', acc.length === 0 && teasers.length === 0);
@@ -1044,7 +1058,8 @@
         cells += '<div class="cal-cell">' + d + '</div>';
       }
     }
-    document.getElementById('cal-grid').innerHTML = cells;
+    var calEl = document.getElementById('cal-grid');
+    if (calEl.innerHTML !== cells) calEl.innerHTML = cells;
   }
   document.getElementById('cal-grid').addEventListener('click', function (e) {
     var b = e.target.closest('[data-day]'); if (!b) return;
@@ -1175,9 +1190,11 @@
   }
   function renderCloset(text) {
     var rows = parseLookbook(text);
-    document.getElementById('closet-row').innerHTML = rows.length ?
+    var el = document.getElementById('closet-row');
+    var html = rows.length ?
       rows.map(closetCard).join('') :
       closetSoonBlock();
+    if (el.innerHTML !== html) el.innerHTML = html;
     document.getElementById('closet').classList.remove('hidden');
   }
 
@@ -1193,14 +1210,20 @@
   var HERO_FALLBACK_ALT = 'USPS back-print hoodie, front and back';
   var HERO_FALLBACK_CAP = 'The back-print hoodie - USPS by Sossa';
   var heroShown = false;
+  var heroSrc = null;
   function showHero(src, capText, altText) {
-    if (heroShown) return;
+    // Same photo as already shown: nothing to do. A DIFFERENT photo
+    // (the owner changed it since the snapshot was taken) is allowed
+    // through and swaps in once preloaded - the old one stays up
+    // until then, so there is still never a wrong-photo flash.
+    if (heroShown && heroSrc === src) return;
     var fig = document.getElementById('hero-fig-el');
     var img = document.getElementById('hero-img-el');
     if (!img) { heroShown = true; return; }
     var pre = new Image();
     pre.onload = function () {
       heroShown = true;
+      heroSrc = src;
       img.src = src;
       img.alt = altText || capText || '';
       var cap = document.getElementById('hero-cap-el');
@@ -1216,6 +1239,7 @@
         showHero(HERO_FALLBACK_SRC, HERO_FALLBACK_CAP, HERO_FALLBACK_ALT);
       } else if (fig) {
         heroShown = true;
+        heroSrc = src;
         fig.classList.remove('is-loading');
       }
     };
@@ -1231,6 +1255,75 @@
   }
 
   // ---------- load ----------
+  // Refresh-glitch fix. The page used to ship empty shells (empty
+  // rails, empty tiles, a "Coming Soon" closet, an empty grid) and
+  // rebuild every section via innerHTML as each of the three
+  // Supabase fetches landed at its own moment - so a refresh while
+  // scrolled down showed the page collapse, ghost and repaint in
+  // stages, and the browser clamped the scroll as heights vanished.
+  // Now the last good data is kept in a localStorage snapshot and
+  // rendered synchronously on load, so the page is whole before
+  // first paint and scroll restoration has full height to land on.
+  // The fresh fetch then applies ONLY the slices whose data actually
+  // changed (every render function also skips its innerHTML write
+  // when the HTML would be identical), and a changed slice pins the
+  // scroll position across its re-render so nothing jumps under a
+  // scrolled visitor.
+  var SNAP_KEY = 'usps-apparel-snapshot-v1';
+  var snap = { settings: null, cats: null, items: null };
+  var snapFP = { settings: '', cats: '', items: '' };
+  function fpOf(v) { try { return JSON.stringify(v || null); } catch (e) { return ''; } }
+  function settingsSubset(d) {
+    if (!d) return null;
+    return {
+      announcement: d.announcement || '', about_text: d.about_text || '',
+      hero_text: d.hero_text || '', lookbook_text: d.lookbook_text || '',
+      content_text: d.content_text || '', tiles_text: d.tiles_text || '',
+      drops_text: d.drops_text || '', instagram: d.instagram || ''
+    };
+  }
+  function persistSnap() {
+    try { localStorage.setItem(SNAP_KEY, JSON.stringify(snap)); } catch (e) {}
+  }
+  function applySettings(d) {
+    var s = settingsSubset(d);
+    if (!s) { renderHero(''); return; }
+    if (s.announcement) setMarquee(s.announcement);
+    if (s.about_text) document.getElementById('about-text').textContent = s.about_text;
+    renderHero(s.hero_text);
+    renderCloset(s.lookbook_text);
+    parseContent(s.content_text);
+    renderRails();
+    parseTiles(s.tiles_text);
+    renderTiles();
+    parseDrops(s.drops_text);
+    renderCalendar();
+    if (s.instagram) {
+      var ig = 'https://ig.me/m/' + String(s.instagram).replace(/^@/, '');
+      document.querySelectorAll('.ig-link').forEach(function (a) { a.setAttribute('href', ig); });
+    }
+  }
+  function applyItems(rows) {
+    ITEMS = rows || [];
+    renderGrid();
+    renderRails();
+    renderTiles();
+  }
+  // 1) Snapshot first: the last good page, rendered synchronously.
+  try {
+    var savedSnap = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null');
+    if (savedSnap) {
+      snap.settings = savedSnap.settings || null;
+      snap.cats = savedSnap.cats || null;
+      snap.items = savedSnap.items || null;
+      snapFP.settings = fpOf(snap.settings);
+      snapFP.cats = fpOf(snap.cats);
+      snapFP.items = fpOf(snap.items);
+      if (snap.items) ITEMS = snap.items;
+      if (snap.cats && snap.cats.length) CATS = snap.cats.slice();
+    }
+  } catch (e) {}
+  if (snap.settings) applySettings(snap.settings);
   renderDrawerCats();
   renderTiles();
   renderChips();
@@ -1239,37 +1332,31 @@
   renderCart();
   renderCalendar();
   applyRoute();
-  if (!db) { renderHero(''); return; } // config not pasted yet - page still renders, built-in hero shows
+  if (!db) { if (!snap.settings) renderHero(''); return; } // config not pasted yet - page still renders, built-in hero shows
+  // 2) Fresh fetch: apply only the slices that actually changed.
+  function applyFresh(kind, data, apply) {
+    var fp = fpOf(data);
+    if (snap[kind] !== null && fp === snapFP[kind]) return; // unchanged - leave the DOM (and the scroll) alone
+    var y = window.scrollY || window.pageYOffset || 0;
+    snap[kind] = data;
+    snapFP[kind] = fp;
+    persistSnap();
+    apply(data);
+    if ((window.scrollY || window.pageYOffset || 0) !== y) window.scrollTo(0, y);
+  }
   db.from('apparel_settings').select('*').eq('id', 1).single().then(function (r) {
-    if (r.data) {
-      if (r.data.announcement) setMarquee(r.data.announcement);
-      if (r.data.about_text) document.getElementById('about-text').textContent = r.data.about_text;
-      renderHero(r.data.hero_text);
-      renderCloset(r.data.lookbook_text);
-      parseContent(r.data.content_text);
-      renderRails();
-      parseTiles(r.data.tiles_text);
-      renderTiles();
-      parseDrops(r.data.drops_text);
-      renderCalendar();
-      if (r.data.instagram) {
-        var ig = 'https://ig.me/m/' + String(r.data.instagram).replace(/^@/, '');
-        document.querySelectorAll('.ig-link').forEach(function (a) { a.setAttribute('href', ig); });
-      }
-    } else {
-      renderHero('');
-    }
-  }, function () { renderHero(''); });
+    if (r.data) applyFresh('settings', settingsSubset(r.data), applySettings);
+    else if (!snap.settings) renderHero('');
+  }, function () { if (!snap.settings) renderHero(''); });
   db.from('apparel_categories').select('*').order('sort').then(function (r) {
     if (r.data && r.data.length) {
-      CATS = r.data.map(function (c) { return c.name; });
-      renderDrawerCats(); renderTiles();
+      applyFresh('cats', r.data.map(function (c) { return c.name; }), function (names) {
+        CATS = names.slice();
+        renderDrawerCats(); renderTiles(); renderChips();
+      });
     }
   });
   db.from('apparel_items').select('*').order('sort').order('created_at').then(function (r) {
-    ITEMS = r.data || [];
-    renderGrid();
-    renderRails();
-    renderTiles();
+    if (r.data) applyFresh('items', r.data, applyItems);
   });
 })();
