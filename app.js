@@ -445,12 +445,27 @@
   });
 
   // ---------- cards, grid, rails ----------
+  // Every card photo sits in the same square frame (cover crop, see
+  // style.css). A few of the owner's tall phone photos need their
+  // crop window shifted so the piece stays in frame - keyed by photo
+  // file name; anything not listed crops from the center.
+  var CARD_FOCAL = {
+    'closet-hermes-belt.jpg': 'center 40%',
+    'closet-fendi-shorts.jpg': 'center 55%',
+    'closet-celine-pants.jpg': 'center 30%'
+  };
+  function focalOf(url) {
+    var base = String(url || '').split('/').pop().split('?')[0];
+    return CARD_FOCAL[base] || '';
+  }
   function card(item) {
     var tags = '';
     if (item.sold_out) tags = '<span class="tag sold">Sold out</span>';
     else if (item.is_new) tags = '<span class="tag">New</span>';
     var cover = coverOf(item);
-    var photo = cover ? '<img src="' + esc(cover) + '" alt="" loading="lazy">'
+    var focal = cover ? focalOf(cover) : '';
+    var photo = cover ? '<img src="' + esc(cover) + '" alt="" loading="lazy"' +
+      (focal ? ' style="object-position:' + focal + '"' : '') + '>'
       : '<div class="no-photo"><img src="logo.png" alt=""></div>';
     var vcount = variantsOf(item).length;
     return '<div class="card" data-item="' + item.id + '">' + tags + photo +
@@ -695,6 +710,21 @@
     curSize = null;
     curQty = 1;
     document.getElementById('qty-num').textContent = '1';
+    // A details line can open with "Color: <value> · " - the color
+    // then gets its own labeled row next to Size (below) and the
+    // rest stays the details paragraph. No prefix: details render
+    // exactly as written.
+    var detText = String(item.details || '');
+    var detColor = '';
+    if (detText.indexOf('Color: ') === 0) {
+      var detRest = detText.slice(7);
+      var detCut = detRest.indexOf(' · ');
+      var detVal = (detCut === -1 ? detRest : detRest.slice(0, detCut)).trim();
+      if (detVal) {
+        detColor = detVal;
+        detText = detCut === -1 ? '' : detRest.slice(detCut + 3);
+      }
+    }
     // One-of-one closet pieces have no quantity to pick: the row hides.
     document.getElementById('modal-qty').classList.toggle('hidden', isCloset(item));
     var sizes = sizeOptions(item);
@@ -704,7 +734,11 @@
       // A piece with exactly one option shows it already picked -
       // there is nothing else it could be.
       if (sizes.length === 1) curSize = sizes[0];
+      // One-of-one closet pieces: the single size is information,
+      // not a choice - a prefilled static chip, never a button.
+      var staticSize = isCloset(item) && sizes.length === 1;
       szEl.innerHTML = '<span class="size-label">Size:</span>' + sizes.map(function (s) {
+        if (staticSize) return '<span class="size-chip on static">' + esc(s) + '</span>';
         return '<button class="size-chip' + (sizes.length === 1 ? ' on' : '') + '" data-size="' + esc(s) + '">' + esc(s) + '</button>';
       }).join('');
     } else {
@@ -716,6 +750,11 @@
       colEl.innerHTML = '<span class="size-label">Color:</span>' + vs.map(function (v, i) {
         return '<button class="size-chip' + (i === 0 ? ' on' : '') + '" data-color="' + i + '">' + esc(v.label) + '</button>';
       }).join('');
+    } else if (detColor) {
+      // No colorways to pick from, but the details named the color:
+      // show it as a static, already-picked chip in the same row.
+      colEl.innerHTML = '<span class="size-label">Color:</span>' +
+        '<span class="size-chip on static">' + esc(detColor) + '</span>';
     } else {
       colEl.innerHTML = '';
     }
@@ -723,7 +762,7 @@
     var addBtn = document.getElementById('modal-add');
     addBtn.disabled = !!item.sold_out;
     addBtn.textContent = item.sold_out ? 'Sold Out' : 'Add to Cart';
-    document.getElementById('modal-details').textContent = item.details || '';
+    document.getElementById('modal-details').textContent = detText;
     var dm = document.getElementById('modal-dm');
     dm.textContent = item.sold_out ? 'Sold Out - DM to Ask' : 'DM to Order';
     document.getElementById('modal').classList.remove('hidden');
