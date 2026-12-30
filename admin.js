@@ -172,23 +172,35 @@
   // tiles, calendar and the other text sections are NOT part of
   // the draft - they still save live, as before.
   // Draft shape: { upserts: {id: row}, inserts: [row...],
-  // deletes: [id...], order: [id...] | null }. New pieces carry a
-  // temporary "draft-..." id until publish gives them a real one.
-  // New photos ride inside the draft as data URLs and upload to
-  // storage at publish time, under the same items/ paths the old
-  // save used.
+  // deletes: [id...], order: [id...] | null, uploads: [path...] }.
+  // New pieces carry a temporary "draft-..." id until publish
+  // gives them a real one. New photos/videos upload to storage
+  // the moment they are added in the editor (upload-on-stage):
+  // the draft stores only the resulting links, never the file
+  // itself - a few full-size phone photos as data URLs used to
+  // blow the localStorage quota and the save died with "draft
+  // too big". An uploaded file is invisible on the shop until
+  // Publish writes a row pointing at it. uploads[] tracks the
+  // storage paths created while staging: Publish untracks them
+  // (the rows reference them now); Discard deletes them
+  // best-effort so orphans do not pile up. Drafts saved by the
+  // old code may still carry data URLs in their rows - publish
+  // still uploads those, exactly as before.
   var DRAFT_KEY = 'usps-apparel-draft-v1';
-  function emptyDraft() { return { upserts: {}, inserts: [], deletes: [], order: null }; }
+  function emptyDraft() { return { upserts: {}, inserts: [], deletes: [], order: null, uploads: [] }; }
   var draft = (function () {
     try {
       var d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
-      if (d && d.upserts && d.inserts && d.deletes) return d;
+      if (d && d.upserts && d.inserts && d.deletes) {
+        if (!Array.isArray(d.uploads)) d.uploads = [];
+        return d;
+      }
     } catch (e) {}
     return emptyDraft();
   })();
   function saveDraft() {
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); return true; }
-    catch (e) { return false; } // quota: photos/videos as data URLs are heavy
+    catch (e) { return false; } // quota: the draft is links + text only now, so this is a metadata edge case
   }
   function draftCount() {
     return draft.inserts.length + draft.deletes.length +
@@ -289,6 +301,100 @@
     return { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
       'image/gif': 'gif', 'video/mp4': 'mp4', 'video/quicktime': 'mov',
       'video/webm': 'webm' }[mime] || 'bin';
+  }
+
+  // ---------- upload-on-stage ----------
+  // A photo or video picked in the editor uploads to storage
+  // right away, under the same items/ path publish always used;
+  // only its link rides in the draft. Before the upload, images
+  // are lightly prepared: capped at 2048px on the long edge so a
+  // full-size phone photo does not crawl up on mobile data.
+  // Re-encoding only happens when a resize is needed - JPEG at
+  // quality 0.87, PNG stays PNG (transparency survives), GIF and
+  // anything the browser cannot decode (e.g. HEIC in some
+  // browsers) uploads exactly as picked. Videos upload as-is.
+  function prepMediaFile(f) {
+    var isImg = !!(f && f.type && f.type.indexOf('image/') === 0);
+    if (!isImg || f.type === 'image/gif') return Promise.resolve(f);
+    return new Promise(function (resolve) {
+      var settled = false;
+      function fin(b) { if (!settled) { settled = true; resolve(b || f); } }
+      var url = null;
+      try {
+        if (typeof Image === 'undefined' || !URL.createObjectURL) return fin(f);
+        url = URL.createObjectURL(f);
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var w = img.naturalWidth || img.width || 0;
+            var h = img.naturalHeight || img.height || 0;
+            if (url) URL.revokeObjectURL(url);
+            if (!w || !h) return fin(f);
+            var scale = Math.min(1, 2048 / Math.max(w, h));
+            if (scale >= 1) return fin(f); // small enough: upload untouched
+            var cv = document.createElement('canvas');
+            cv.width = Math.round(w * scale);
+            cv.height = Math.round(h * scale);
+            var cx = cv.getContext && cv.getContext('2d');
+            if (!cx || !cv.toBlob) return fin(f);
+            cx.drawImage(img, 0, 0, cv.width, cv.height);
+            var type = f.type === 'image/png' ? 'image/png' : 'image/jpeg';
+            cv.toBlob(function (b) { fin(b); }, type, type === 'image/jpeg' ? 0.87 : undefined);
+          } catch (e) { fin(f); }
+        };
+        img.onerror = function () {
+          if (url) { try { URL.revokeObjectURL(url); } catch (e) {} }
+          fin(f);
+        };
+        img.src = url;
+      } catch (e) { fin(f); }
+    });
+  }
+  // Uploads one picked file to storage NOW and resolves with
+  // { t, u, path } - the media entry plus its storage path.
+  // Rejects on any failure; nothing falls back to a data URL.
+  function uploadStagedFile(f) {
+    return ensureSession().then(function (ok) {
+      if (!ok) throw new Error(SESSION_MSG);
+      return prepMediaFile(f).then(function (blob) {
+        var mime = (blob && blob.type) || f.type || '';
+        var path = 'items/' + Date.now() + '-' + Math.floor(Math.random() * 1e6) + '.' + extForMime(mime);
+        return db.storage.from('apparel-photos').upload(path, blob).then(function (r) {
+          if (r.error) throw r.error;
+          return {
+            t: f.type.indexOf('video') === 0 ? 'vid' : 'img',
+            u: db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl,
+            path: path
+          };
+        });
+      });
+    });
+  }
+  function trackStagedUpload(path) {
+    if (!path || draft.uploads.indexOf(path) !== -1) return;
+    draft.uploads.push(path);
+    saveDraft();
+  }
+  function untrackStagedUploads(paths) {
+    if (!paths || !paths.length) return;
+    draft.uploads = draft.uploads.filter(function (p) { return paths.indexOf(p) === -1; });
+  }
+  // Best-effort storage cleanup for files a draft staged but
+  // never published. A failed delete never blocks anything -
+  // the file just stays in the bucket, unreferenced.
+  function deleteStagedUploads(paths) {
+    if (!paths || !paths.length || !db || !db.storage) return;
+    try {
+      var sb = db.storage.from('apparel-photos');
+      if (sb && typeof sb.remove === 'function') {
+        Promise.resolve(sb.remove(paths.slice())).catch(function () {});
+      }
+    } catch (e) { /* best effort */ }
+  }
+  function uploadErrorText(err) {
+    if (err && err.message === SESSION_MSG) return SESSION_MSG;
+    if (isAuthError(err)) return SESSION_MSG;
+    return 'That file could not be uploaded — check your connection, then pick it again. Nothing was added.';
   }
 
   // ---------- publish / discard / preview ----------
@@ -400,6 +506,9 @@
       });
       chain.then(function () {
         publishing = false;
+        // The staged uploads are referenced by the live rows
+        // now - resetting the draft untracks them, nothing is
+        // deleted.
         draft = emptyDraft();
         try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
         renderDraftBar();
@@ -421,8 +530,13 @@
   });
   document.getElementById('draft-discard').addEventListener('click', function () {
     if (!armDelete(this, 'draft-discard', 'Tap again to throw the draft away')) return;
+    // Files this draft uploaded while staging are referenced by
+    // nothing once the draft is gone - delete them best-effort
+    // so the bucket does not fill with orphans. Never blocks.
+    var staged = (draft.uploads || []).slice();
     draft = emptyDraft();
     try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    deleteStagedUploads(staged);
     applyDraftToView();
     renderItems();
     renderDraftBar();
@@ -844,20 +958,23 @@
       var f = input.files[0];
       var btn = e.target;
       btn.disabled = true;
-      say('Adding color photo...');
-      // Staged, not uploaded: the photo rides in the draft as a
-      // data URL and uploads to storage when the piece is
-      // published - the same as the piece's own photos.
-      fileToDataURL(f).then(function (u) {
+      say('Uploading color photo...');
+      // Upload-on-stage, like the piece's own photos: the file
+      // goes to storage now and only its link rides in the
+      // draft - never the photo itself as a data URL.
+      uploadStagedFile(f).then(function (res) {
         btn.disabled = false;
-        if (!u) { say('That photo could not be read — try another one.'); return; }
-        editVariants[idx].image = u;
-        if (!editMedia.some(function (m) { return m.u === u; })) {
-          editMedia.push({ t: 'img', u: u });
+        trackStagedUpload(res.path);
+        editVariants[idx].image = res.u;
+        if (!editMedia.some(function (m) { return m.u === res.u; })) {
+          editMedia.push({ t: 'img', u: res.u });
           renderThumbs();
         }
         renderVariantRows();
         say('Color photo added - it is also in the piece\'s photos above. It goes live when you publish the piece.');
+      }, function (err) {
+        btn.disabled = false;
+        say(uploadErrorText(err));
       });
       return;
     }
@@ -973,22 +1090,33 @@
     stageItemSave(btn, name);
   });
 
-  // Saving a piece stages it in the draft - nothing is uploaded
-  // and nothing is written. Picked photos/videos are read into
-  // data URLs so the draft (and the shop's preview of it) carries
-  // them; publish uploads them to storage and writes the row,
-  // through the same paths this save always used.
+  // Saving a piece stages it in the draft - no piece row is
+  // written until Publish. Picked photos/videos upload to
+  // storage first (upload-on-stage) so the draft carries only
+  // their links; the shop cannot see an uploaded file until
+  // Publish writes the row that points at it. If an upload
+  // fails, the files this save already uploaded are taken back
+  // down and nothing is staged - never a data URL fallback.
   function stageItemSave(btn, name) {
     var picked = Array.prototype.slice.call(document.getElementById('item-media').files);
     var added = [];
+    var batchPaths = [];
     var i = 0;
     function next() {
       if (i >= picked.length) { finishStage(); return; }
       var f = picked[i++];
-      sayItem('Reading photo ' + i + ' of ' + picked.length + '...');
-      fileToDataURL(f).then(function (u) {
-        if (u) added.push({ t: f.type.indexOf('video') === 0 ? 'vid' : 'img', u: u });
+      sayItem('Uploading photo ' + i + ' of ' + picked.length + '...');
+      uploadStagedFile(f).then(function (res) {
+        added.push({ t: res.t, u: res.u });
+        batchPaths.push(res.path);
+        trackStagedUpload(res.path);
         next();
+      }, function (err) {
+        untrackStagedUploads(batchPaths);
+        saveDraft();
+        deleteStagedUploads(batchPaths);
+        btn.disabled = false;
+        sayItem(uploadErrorText(err), true);
       });
     }
     function finishStage() {
