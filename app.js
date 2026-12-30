@@ -432,8 +432,20 @@
     document.getElementById('drop-count').textContent = ITEMS.length
       ? list.length + (list.length === 1 ? ' piece' : ' pieces') + ' showing' : '';
   }
-  function byNewest(a, b) {
-    return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+  // One order everywhere pieces are listed: the owner's drag order
+  // (sort ascending), with created_at ascending only as a tiebreak -
+  // the same order the items query loads and the shop grid shows.
+  // The homepage rails used to re-sort by created_at (newest first),
+  // so a drag in the admin never changed the front page.
+  function bySort(a, b) {
+    var sa = (a.sort === null || a.sort === undefined) ? null : Number(a.sort);
+    var sb = (b.sort === null || b.sort === undefined) ? null : Number(b.sort);
+    if (sa !== sb) {
+      if (sa === null) return 1;
+      if (sb === null) return -1;
+      return sa - sb;
+    }
+    return String(a.created_at || '').localeCompare(String(b.created_at || ''));
   }
   function viewCard(m) {
     // View-only teaser card (mockup): name under the image, tap zooms.
@@ -489,12 +501,12 @@
   }
   function renderRails() {
     // New Drops shows only when flagged pieces exist.
-    var flagged = ITEMS.filter(function (i) { return i.is_new; }).sort(byNewest);
+    var flagged = ITEMS.filter(function (i) { return i.is_new; }).sort(bySort);
     document.getElementById('new').classList.toggle('hidden', flagged.length === 0);
     document.getElementById('rail-new').innerHTML = flagged.map(card).join('');
     // Featured rails are always visible: real product cards once the
     // category has products, mockup teaser cards until then.
-    var acc = ITEMS.filter(function (i) { return i.category === 'Accessories'; }).sort(byNewest);
+    var acc = ITEMS.filter(function (i) { return i.category === 'Accessories'; }).sort(bySort);
     var teasers = acc.length ? [] : visibleTeasers();
     document.getElementById('rail-acc').innerHTML = acc.length ? acc.map(card).join('') : teasers.map(viewCard).join('');
     // If every teaser is hidden and no real pieces exist, the whole
