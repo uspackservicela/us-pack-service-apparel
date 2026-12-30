@@ -136,3 +136,14 @@
    right-anchored popover on a left-column card would stick out
    past the left edge of the screen. */
 .items-grid > .admin-item:nth-child(odd) .pcard-menu{left:8px;right:auto}
+
+/* ---------- desktop tier (>=1100px) ----------
+   The wrap was capped at 860px: on a desktop the admin floated in
+   the middle with empty margins and the photo grid never spread
+   past three columns. The wrap widens to the shop's own 1200px
+   and the grid goes five across. The editor sheet stays as is,
+   and nothing below desktop width changes. */
+@media(min-width:1100px){
+  .admin-wrap{max-width:1200px}
+  .items-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+}

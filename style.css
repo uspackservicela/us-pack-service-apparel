@@ -262,6 +262,10 @@ a{color:var(--ink)}
 /* shop */
 .drop-count{font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);margin-bottom:14px;min-height:16px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+/* tablet step: three across from 700px, so an iPad-width shop
+   stops serving two blown-up phone cards per row; the four-across
+   desktop step still lands at 860px as before */
+@media(min-width:700px){.grid{grid-template-columns:repeat(3,1fr)}}
 @media(min-width:860px){.grid{grid-template-columns:repeat(4,1fr)}}
 .card{cursor:pointer;position:relative;background:transparent}
 .card img{width:100%;aspect-ratio:1/1;object-fit:cover;background:#fff}
@@ -425,6 +429,16 @@ button.cal-cell:hover{background:var(--paper2)}
 .mnav:hover{background:var(--orange-fill);border-color:var(--orange-fill);color:#fff}
 .mnav.prev{left:8px}
 .mnav.next{right:8px}
+/* item-to-item arrows: same circles as the photo controls, parked
+   on the photo's top edge beside the zoom (left) and the close
+   (right) so they cost the card no height at all - the spec rows
+   and order buttons keep the exact room the compaction won. At
+   the ends of the list the arrow dims and stops. */
+.mnav.item-prev{top:8px;left:54px}
+.mnav.item-next{top:8px;left:auto;right:54px}
+.mnav.item-prev:disabled,.mnav.item-next:disabled{opacity:.35;cursor:default}
+.mnav.item-prev:disabled:hover,.mnav.item-next:disabled:hover{background:rgba(255,255,255,.92);
+  border-color:var(--ink);color:#141210}
 .mzoom{position:absolute;top:8px;left:8px;z-index:3;width:38px;height:38px;border-radius:50%;
   border:2px solid var(--ink);background:rgba(255,255,255,.92);color:#141210;
   font-size:21px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
@@ -470,6 +484,21 @@ button.cal-cell:hover{background:var(--paper2)}
 .modal-colors.need .size-chip{border-color:var(--orange);box-shadow:0 0 0 2px rgba(232,100,30,.35)}
 .modal-condition{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .modal-condition:empty{margin-top:0}
+/* The three spec rows form one block. A row holding a single
+   prefilled static bubble (spec-static: a one-of-one piece's
+   settled Color / Size / Condition) pairs up two per line, so
+   the description and the order buttons stay in view; real
+   pickers (button chips) keep their full-width rows. A group
+   whose label + bubble outgrow its half wraps to its own line
+   instead of overflowing. */
+.modal-specs{display:flex;flex-wrap:wrap;column-gap:18px;row-gap:6px}
+.modal-specs:has(>div:not(:empty)){margin-top:8px}
+.modal-specs>.modal-colors,.modal-specs>.modal-sizes,.modal-specs>.modal-condition{margin-top:0}
+.modal-specs>div{flex:1 1 100%;min-width:0}
+.modal-specs>div:empty{display:none}
+.modal-specs>div.spec-static{flex:1 1 0;min-width:fit-content}
+.modal-specs>.spec-static .size-label{flex:none;width:92px}
+.modal-tags:empty{margin-bottom:0}
 .modal-qty{display:flex;align-items:center;gap:10px;margin-top:12px}
 .qty-btn{width:30px;height:30px;border-radius:50%;border:2px solid var(--ink);background:transparent;
   color:var(--ink);font-size:16px;font-weight:800;line-height:1;cursor:pointer}
@@ -662,3 +691,19 @@ button.cal-cell:hover{background:var(--paper2)}
    orange on cream washed out (~1.9:1). In dark the disc becomes the
    deep-orange fill with a white glyph instead. */
 [data-theme="dark"] .install-ic{background:var(--orange-fill);color:#fff}
+
+/* ---------- desktop tier (>=1100px) ----------
+   Everything above is the phone/tablet layout and stays untouched.
+   On a real desktop the hero stops stacking a full-screen portrait
+   poster under the headline: copy and poster sit side by side in
+   the 1200px column, the poster capped lower and framed by its
+   own sky-gradient panel. The flyer is never cropped or stretched -
+   the img keeps its natural ratio (contain), so a taller or
+   narrower poster letterboxes inside the gradient instead. */
+@media(min-width:1100px){
+  .hero{display:flex;align-items:center;gap:48px;max-width:1200px;margin:0 auto;padding:44px 20px 48px}
+  .hero-copy{flex:1 1 0;max-width:none;margin:0;padding:0}
+  .hero-img{flex:0 0 min(460px,38%);padding:16px 16px 18px}
+  .hero-img img{width:100%;max-height:72vh;object-fit:contain}
+  .hero-img.is-loading{aspect-ratio:4/5;max-height:72vh}
+}

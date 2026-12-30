@@ -110,7 +110,8 @@
   // direction is decided from its first real movement: a sideways
   // swipe (a rail swipe) is never a pull, and pulls that start
   // inside a fixed overlay (lightbox, drawers, modal) or a
-  // scrollable sub-area are ignored, so normal use is never hijacked.
+  // scrollable sub-area - a vertical scroller, or a horizontal
+  // rail/gallery - are ignored, so normal use is never hijacked.
   (function () {
     var THRESHOLD = 72;
     var startX = 0, startY = 0, pull = 0;
@@ -130,6 +131,7 @@
         if (s.position === 'fixed') return true;
         if ((s.overflowY === 'auto' || s.overflowY === 'scroll') &&
             el.scrollHeight > el.clientHeight) return true;
+        if (s.overflowX === 'auto' || s.overflowX === 'scroll') return true;
         el = el.parentElement;
       }
       return false;
@@ -815,6 +817,29 @@
   var curSize = null;
   var curColor = null;
   var curQty = 1;
+  // Item-to-item navigation inside the modal: the sequence is the
+  // rendered order of the list the shopper opened the piece from
+  // (a rail, the shop grid, the closet grid), captured at the tap.
+  // The arrows step through it without closing the modal; the ends
+  // stop (no wrap) and a one-piece list shows no arrows at all.
+  var curSeq = null;
+  var curSeqIdx = -1;
+  function seqFromCard(c) {
+    var box = c.closest('.rail, .grid');
+    if (!box) return null;
+    var out = [];
+    box.querySelectorAll('[data-item]').forEach(function (el) {
+      var m = ITEMS.filter(function (i) { return i.id === el.getAttribute('data-item'); })[0];
+      if (m && out.indexOf(m) === -1) out.push(m);
+    });
+    return out.length ? out : null;
+  }
+  function goItem(d) {
+    if (!curSeq || curSeq.length < 2) return;
+    var n = curSeqIdx + d;
+    if (n < 0 || n >= curSeq.length) return; // ends stop - no wrap-around
+    openModal(curSeq[n], curSeq);
+  }
   function sizeList(item) {
     if (!item || !item.sizes || /one\s*size/i.test(String(item.sizes))) return [];
     var parts = String(item.sizes).split(/[,\/]/).map(function (s) { return s.trim(); })
@@ -871,8 +896,11 @@
     track.scrollTo({ left: curIdx * track.clientWidth, behavior: 'smooth' });
     syncModalUI();
   }
-  function openModal(item) {
+  function openModal(item, seq) {
     if (!item || isHidden(item)) return; // a hidden piece never opens
+    curSeq = (seq && seq.length) ? seq : [item];
+    curSeqIdx = curSeq.indexOf(item);
+    if (curSeqIdx === -1) { curSeq = [item]; curSeqIdx = 0; }
     curItem = item; // set first: syncModalUI reads it during setup
     var vs = variantsOf(item);
     // Colorway pieces get one slide per color, so tapping a color
@@ -906,6 +934,10 @@
       (multi ? '<button class="mnav prev" id="mprev" aria-label="Previous angle">&#8249;</button>' +
                '<button class="mnav next" id="mnext" aria-label="Next angle">&#8250;</button>' : '') +
       '<button class="mzoom" id="mzoom" aria-label="Zoom photo">&#8853;</button>' +
+      (curSeq.length > 1 ? '<button class="mnav item-prev" id="mitem-prev" aria-label="Previous item"' +
+               (curSeqIdx <= 0 ? ' disabled' : '') + '>&#8249;</button>' +
+               '<button class="mnav item-next" id="mitem-next" aria-label="Next item"' +
+               (curSeqIdx >= curSeq.length - 1 ? ' disabled' : '') + '>&#8250;</button>' : '') +
       (multi ? '<div class="mdots" id="mdots">' + dots + '</div>' : '') +
       (item.sold_out ? '<div class="stamp-layer"><span class="sold-stamp big">Sold</span></div>' : '') +
       thumbs;
@@ -929,6 +961,10 @@
       var m = curMedia[curIdx];
       if (m && m.t === 'img') openLightbox(m.u);
     });
+    var itemPrev = document.getElementById('mitem-prev');
+    var itemNext = document.getElementById('mitem-next');
+    if (itemPrev) itemPrev.addEventListener('click', function () { goItem(-1); });
+    if (itemNext) itemNext.addEventListener('click', function () { goItem(1); });
     syncModalUI();
     document.getElementById('modal-tags').innerHTML =
       (item.is_new && !item.sold_out ? '<span class="tag">New</span>' : '');
@@ -1000,6 +1036,16 @@
           '<span class="size-chip on static">' + esc(condVal) + '</span>'
         : '';
     }
+    // Spec-row compaction: a row holding a single prefilled static
+    // chip (a one-of-one piece's settled Color / Size / Condition)
+    // is marked spec-static, and the stylesheet pairs those groups
+    // two per line so the description and order buttons stay in
+    // view. Real pickers (button chips) keep full-width rows.
+    ['modal-colors', 'modal-sizes', 'modal-condition'].forEach(function (id) {
+      var rowEl = document.getElementById(id);
+      if (rowEl) rowEl.classList.toggle('spec-static',
+        !!rowEl.querySelector('.size-chip.static') && !rowEl.querySelector('button.size-chip'));
+    });
     document.getElementById('modal-error').classList.add('hidden');
     var addBtn = document.getElementById('modal-add');
     addBtn.disabled = !!item.sold_out;
@@ -1009,6 +1055,10 @@
     dm.textContent = item.sold_out ? 'Sold Out - DM to Ask' : 'DM to Order';
     document.getElementById('modal').classList.remove('hidden');
     document.body.style.overflow = 'hidden';
+    // Every open (first tap or an item-to-item step) starts at the
+    // top of the card with the first photo showing.
+    var mcard = document.querySelector('#modal .modal-card');
+    if (mcard) mcard.scrollTop = 0;
   }
   function closeModal() {
     document.querySelectorAll('#modal-media video').forEach(function (v) { v.pause(); });
@@ -1020,8 +1070,19 @@
     var c = e.target.closest('[data-item]');
     if (c) {
       var it = ITEMS.filter(function (i) { return i.id === c.getAttribute('data-item'); })[0];
-      if (it) openModal(it);
+      if (it) openModal(it, seqFromCard(c));
     }
+  });
+  // Desktop keyboards: left/right arrows step through the same
+  // sequence while the modal is up. The zoom lightbox owns the
+  // arrows while it is open, and typing keeps them.
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    if (document.getElementById('modal').classList.contains('hidden')) return;
+    if (!document.getElementById('lightbox').classList.contains('hidden')) return;
+    goItem(e.key === 'ArrowLeft' ? -1 : 1);
   });
   // Closet cards + mockup teaser cards open the zoom lightbox.
   document.addEventListener('click', function (e) {
