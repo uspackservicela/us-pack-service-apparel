@@ -7,8 +7,8 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="admin-icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Apparel Admin">
-<link rel="stylesheet" href="style.css?v=42">
-<link rel="stylesheet" href="admin.css?v=1">
+<link rel="stylesheet" href="style.css?v=43">
+<link rel="stylesheet" href="admin.css?v=4">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=30"></script>
 </head>
@@ -52,6 +52,7 @@
       <button type="button" class="tab-btn" data-tab="site">Site</button>
       <button type="button" class="tab-btn" data-tab="messages">Messages</button>
       <button type="button" class="tab-btn" data-tab="emails">Email list</button>
+      <button type="button" class="tab-btn" data-tab="orders">Orders <span id="orders-badge" class="tab-badge hidden">0</span></button>
     </div>
 
     <div data-tab-panel="pieces">
@@ -61,7 +62,7 @@
       </div>
       <input id="items-search" type="search" placeholder="Search pieces by name" autocomplete="off">
       <div class="chip-row" id="items-filter"></div>
-      <p class="note">Tap a photo to edit the piece. Drag the &#10495; handle on a card — or tap &uarr; &darr; — to change the order. Every change stages into your draft, and goes live when you publish.</p>
+      <p class="note">Tap a photo to edit the piece. Drag the &#10495; handle on a card to change the order — or open the &#8226;&#8226;&#8226; menu on a card for sold out, hidden, duplicate, move and delete. Every change stages into your draft, and goes live when you publish.</p>
       <div id="items-list" class="items-grid"></div>
     </div>
 
@@ -177,6 +178,17 @@
     </div>
     </div>
     </div>
+
+    <div data-tab-panel="orders" class="hidden">
+    <div class="admin-sec" data-sec="orders">
+    <h2 class="sec-toggle" id="sec-orders" tabindex="0" role="button" aria-expanded="false">Order taps</h2>
+    <div class="sec-body">
+    <p class="note" style="margin-top:0">A tap means the customer opened the text/DM with the order ready — match it against your inbox.</p>
+    <button type="button" class="btn btn-dark btn-small" id="orders-seen-btn">Mark all seen</button>
+    <div id="orders-list" style="margin-top:12px"><p class="note">Loading...</p></div>
+    </div>
+    </div>
+    </div>
   </div>
 </div>
 
@@ -213,6 +225,7 @@
           <input type="range" id="focal-y" min="0" max="100" value="50">
           <button type="button" class="btn btn-line btn-small" id="focal-reset" style="margin-top:8px">Reset — automatic center</button>
           <p class="note" id="focal-state"></p>
+          <p class="note hidden" id="focal-paste-note">Photo centers need the one-time add-focal paste (SQL Editor — paste add-focal.txt and tap Run). Until it is run, Publish will stop and remind you if a center is set by hand.</p>
         </div>
         <p class="note" id="focal-nophoto">Add a photo above and you can set where it centers.</p>
       </div>
@@ -232,7 +245,7 @@
         <label class="check"><input type="checkbox" id="item-new"> Mark as NEW</label>
         <label class="check"><input type="checkbox" id="item-sold"> Sold out</label>
         <label class="check"><input type="checkbox" id="item-hidden"> Hidden — keep it in the admin, off the shop</label>
-        <p class="note">Hiding needs the one-time add-hidden paste (SQL Editor — paste add-hidden.txt and tap Run). Until it is run, Publish will stop and remind you if a piece is set to hidden.</p>
+        <p class="note hidden" id="hidden-paste-note">Hiding needs the one-time add-hidden paste (SQL Editor — paste add-hidden.txt and tap Run). Until it is run, Publish will stop and remind you if a piece is set to hidden.</p>
       </div>
       <button class="btn btn-dark" id="item-save" style="margin-top:14px">Save piece to draft</button>
       <p id="item-save-msg" class="save-msg" role="status"></p>
@@ -240,6 +253,6 @@
     </div>
   </div>
 </div>
-<script src="admin.js?v=35"></script>
+<script src="admin.js?v=37"></script>
 </body>
 </html>

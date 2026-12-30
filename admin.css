@@ -35,11 +35,15 @@
   padding:11px 12px;border:2px solid var(--ink);background:#fff;margin:10px 0 4px}
 
 /* ---------- pieces: the photo grid ---------- */
-.items-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
-@media(min-width:680px){.items-grid{grid-template-columns:1fr 1fr 1fr}}
+/* minmax(0,1fr) + min-width:0 on the cards: a column can never be
+   pushed wider than its share of the screen, so nothing runs off
+   the right edge of the phone. */
+.items-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+@media(min-width:680px){.items-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .items-grid .admin-item{display:flex;flex-direction:column;align-items:stretch;
-  justify-content:flex-start;padding:0;margin:0;overflow:hidden;background:#fff}
-.pcard-photo{position:relative;aspect-ratio:1/1;background:var(--paper2);cursor:pointer}
+  justify-content:flex-start;padding:0;margin:0;overflow:visible;background:#fff;
+  position:relative;min-width:0;box-sizing:border-box}
+.pcard-photo{position:relative;aspect-ratio:1/1;background:var(--paper2);cursor:pointer;overflow:hidden}
 .pcard-photo img,.pcard-photo video{width:100%;height:100%;object-fit:cover}
 .pcard-nophoto{width:100%;height:100%;display:flex;align-items:center;justify-content:center;
   font-family:var(--sans);font-weight:800;font-size:12px;letter-spacing:.08em;
@@ -57,17 +61,28 @@
 .admin-item.is-hidden .pcard-photo img,
 .admin-item.is-hidden .pcard-photo video{opacity:.45}
 .admin-item.is-sold .pcard-name{color:var(--ink2)}
-.pcard-info{padding:10px 10px 2px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.pcard-main{position:relative;display:flex;align-items:flex-start;min-width:0}
+.pcard-info{padding:10px 2px 10px 10px;display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
 .pcard-name{font-size:14px;line-height:1.25;overflow-wrap:anywhere}
 .pcard-price{font-weight:900;font-size:14px}
-.pcard-actions{display:flex;gap:6px;align-items:center;padding:8px 10px 4px}
-.pcard-moves{margin-left:auto;display:flex;gap:6px}
-.pcard-quick{display:flex;gap:6px;flex-wrap:wrap;padding:4px 10px 10px}
-.qbtn{font-family:var(--sans);font-weight:800;font-size:11px;letter-spacing:.05em;
-  text-transform:uppercase;padding:8px 10px;border:2px solid var(--ink);
-  background:#fff;color:var(--ink);cursor:pointer}
-.qbtn.on{background:var(--ink);color:#fff}
-.qbtn:active{transform:scale(.96)}
+
+/* ---------- card action popover (the ••• menu) ---------- */
+.pcard-menubtn{flex:0 0 auto;width:34px;height:34px;margin:8px 8px 0 2px;padding:0;
+  border:2px solid var(--line);background:#fff;color:var(--ink);
+  font-family:var(--sans);font-weight:900;font-size:11px;letter-spacing:1px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center}
+.pcard-menubtn:active{transform:scale(.94)}
+.pcard-menu{display:none;position:absolute;top:calc(100% + 2px);right:8px;z-index:40;
+  width:190px;max-width:62vw;background:#fff;border:2px solid var(--ink);
+  box-shadow:0 10px 28px rgba(0,0,0,.28);padding:6px;flex-direction:column;gap:4px}
+.pcard-menu.open{display:flex}
+.pcard-menu .mbtn{font-family:var(--sans);font-weight:800;font-size:12px;letter-spacing:.05em;
+  text-transform:uppercase;text-align:left;padding:10px 12px;border:2px solid var(--line);
+  background:#fff;color:var(--ink);cursor:pointer;width:100%}
+.pcard-menu .mbtn:active{transform:scale(.98)}
+.pcard-menu .mbtn:disabled{opacity:.35;cursor:default}
+.pcard-menu .mbtn-danger{border-color:#b3261e;color:#b3261e}
+.pcard-menu .mbtn.armed{background:#b3261e;border-color:#b3261e;color:#fff}
 
 /* ---------- piece editor: slide-over sheet ---------- */
 .sheet-scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:75}
@@ -101,3 +116,23 @@
   transition:left .15s,background .15s}
 .check input[type="checkbox"]:checked{background:var(--orange);border-color:var(--orange)}
 .check input[type="checkbox"]:checked::after{left:22px;background:#fff}
+
+/* ---------- pull-to-refresh pill (driven by admin.js) ---------- */
+.ptr-pill{position:fixed;top:8px;left:50%;z-index:300;pointer-events:none;white-space:nowrap;
+  transform:translate(-50%,-72px);opacity:0;transition:opacity .15s ease;
+  background:var(--bar);color:#fff;border:2px solid var(--orange);border-radius:999px;
+  font-family:var(--sans);font-weight:900;font-size:12px;letter-spacing:.08em;
+  text-transform:uppercase;padding:9px 16px}
+.ptr-pill.show{opacity:1}
+.ptr-pill.armed{background:var(--orange)}
+
+/* ---------- order taps ---------- */
+.tab-badge{display:inline-block;min-width:20px;text-align:center;background:var(--orange);color:#fff;
+  font-size:11px;font-weight:900;line-height:1.5;border-radius:999px;padding:1px 6px;margin-left:4px;vertical-align:2px}
+.order-row.unseen{box-shadow:inset 4px 0 0 var(--orange)}
+.order-new{color:var(--orange);font-weight:900;font-size:11px;letter-spacing:.06em}
+/* Left-column cards anchor their popover to the left edge instead:
+   the 190px popover is wider than a phone-width card, so a
+   right-anchored popover on a left-column card would stick out
+   past the left edge of the screen. */
+.items-grid > .admin-item:nth-child(odd) .pcard-menu{left:8px;right:auto}

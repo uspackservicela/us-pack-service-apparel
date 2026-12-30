@@ -1,12 +1,28 @@
 // US Pack Service - Apparel storefront. Public, no gates. Reads apparel_items.
 (function () {
   // Pull-to-refresh for the installed (standalone) app: iOS gives no
-  // swipe-down reload there, so a pull past ~80px at the very top of the
-  // page reloads with a cache-busting query, re-fetching even the HTML.
-  // Pulls that start inside a fixed overlay (lightbox, drawers, modal) or
-  // a scrollable sub-area are ignored, so normal use is never hijacked.
+  // swipe-down reload there, and the page's overscroll handling
+  // suppresses the browser's own — so the gesture lives here. At the
+  // very top of the page, a firm, mostly-vertical pull drags the
+  // pill in; letting go past the threshold reloads with a
+  // cache-busting query, re-fetching even the HTML. The gesture's
+  // direction is decided from its first real movement: a sideways
+  // swipe (a rail swipe) is never a pull, and pulls that start
+  // inside a fixed overlay (lightbox, drawers, modal) or a
+  // scrollable sub-area are ignored, so normal use is never hijacked.
   (function () {
-    var startY = null, pull = 0, ok = false;
+    var THRESHOLD = 72;
+    var startX = 0, startY = 0, pull = 0;
+    var tracking = false, decided = false, vertical = false, refreshing = false;
+    var pill = null;
+    function ensurePill() {
+      if (pill) return pill;
+      pill = document.createElement('div');
+      pill.className = 'ptr-pill';
+      pill.textContent = 'Pull to refresh';
+      document.body.appendChild(pill);
+      return pill;
+    }
     function inOverlay(el) {
       while (el && el !== document.body) {
         var s = window.getComputedStyle(el);
@@ -17,22 +33,65 @@
       }
       return false;
     }
+    function showPill() {
+      var p = ensurePill();
+      var armed = pull >= THRESHOLD;
+      p.textContent = armed ? 'Release to refresh' : 'Pull to refresh';
+      p.classList.toggle('armed', armed);
+      p.classList.add('show');
+      p.style.transform = 'translate(-50%,' + Math.min(pull * 0.55, 58) + 'px)';
+    }
+    function hidePill() {
+      if (!pill) return;
+      pill.classList.remove('show', 'armed');
+      pill.style.transform = '';
+    }
+    function doRefresh() {
+      refreshing = true;
+      var p = ensurePill();
+      p.textContent = 'Refreshing\u2026';
+      p.classList.add('show');
+      p.classList.remove('armed');
+      p.style.transform = 'translate(-50%,0)';
+      setTimeout(function () {
+        location.replace(location.pathname + '?r=' + Date.now() + location.hash);
+      }, 180);
+    }
     document.addEventListener('touchstart', function (e) {
-      startY = null; pull = 0; ok = false;
+      if (refreshing) return;
+      tracking = false; decided = false; vertical = false; pull = 0;
       if (window.scrollY > 0 || e.touches.length !== 1) return;
+      if (window.__uspsDragActive) return;
       if (inOverlay(e.target)) return;
-      startY = e.touches[0].clientY; ok = true;
+      startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+      tracking = true;
     }, { passive: true });
     document.addEventListener('touchmove', function (e) {
-      if (!ok || startY === null) return;
-      if (window.scrollY > 0) { ok = false; return; }
-      pull = e.touches[0].clientY - startY;
-    }, { passive: true });
-    document.addEventListener('touchend', function () {
-      if (ok && pull > 80) {
-        location.replace(location.pathname + '?r=' + Date.now() + location.hash);
+      if (!tracking || e.touches.length !== 1) return;
+      if (window.scrollY > 0) { tracking = false; hidePill(); return; }
+      var dx = e.touches[0].clientX - startX;
+      var dy = e.touches[0].clientY - startY;
+      if (!decided) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        decided = true;
+        vertical = dy > 0 && Math.abs(dy) > Math.abs(dx);
+        if (!vertical) { tracking = false; return; }
       }
-      startY = null; pull = 0; ok = false;
+      pull = dy;
+      if (pull <= 0) { hidePill(); return; }
+      if (e.cancelable) e.preventDefault();
+      showPill();
+    }, { passive: false });
+    document.addEventListener('touchend', function () {
+      if (!tracking) return;
+      tracking = false;
+      if (window.__uspsDragActive) { pull = 0; hidePill(); return; }
+      if (pull >= THRESHOLD) doRefresh();
+      else hidePill();
+      pull = 0;
+    });
+    document.addEventListener('touchcancel', function () {
+      tracking = false; pull = 0; hidePill();
     });
   })();
 
@@ -313,6 +372,33 @@
     saveCart();
     renderCart();
   });
+  // ---------- order tap log ----------
+  // Orders finish inside the customer's own DM app, so the shop
+  // can never see whether one actually went out. What it CAN see
+  // is the tap: SEND ORDER and DM to Order each drop a best-effort
+  // row into apparel_order_events, which the admin reads as
+  // "Order taps". Fire-and-forget - never blocks the copy or the
+  // IG handoff, and any failure (the apparel-order-events paste
+  // not run yet, offline) is silent to the customer.
+  function logOrderTap(channel, summary) {
+    try {
+      if (!db) return;
+      db.from('apparel_order_events').insert({
+        channel: channel,
+        summary: String(summary || '').slice(0, 500)
+      }).then(function () {}, function () {});
+    } catch (e) {}
+  }
+  document.getElementById('modal-dm').addEventListener('click', function () {
+    if (!curItem) return;
+    logOrderTap('dm', curItem.name +
+      (curColor ? ' — ' + curColor : '') +
+      (curSize ? ' — Size ' + curSize : '') +
+      (curQty > 1 ? ' — x' + curQty : '') +
+      (curItem.price ? ' — ' + curItem.price : '') +
+      (curItem.sold_out ? ' (sold out — DM to ask)' : ''));
+  });
+
   function buildOrderText() {
     var lines = ['USPS APPAREL ORDER:'];
     cart.forEach(function (l) {
@@ -337,6 +423,7 @@
   document.getElementById('cart-send').addEventListener('click', function () {
     if (!cart.length) return;
     var orderText = buildOrderText();
+    logOrderTap('dm', orderText);
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(orderText).then(
         function () { showCartSent(true, orderText); },

@@ -594,3 +594,12 @@ button.cal-cell:hover{background:var(--paper2)}
 .btn-danger.armed{background:#7c130d;border-color:#7c130d;box-shadow:0 0 0 3px rgba(179,38,30,.45);
   animation:armpulse .5s ease infinite alternate}
 @keyframes armpulse{from{transform:scale(1)}to{transform:scale(1.02)}}
+
+/* pull-to-refresh pill (driven by app.js; the gesture lives there) */
+.ptr-pill{position:fixed;top:8px;left:50%;z-index:300;pointer-events:none;white-space:nowrap;
+  transform:translate(-50%,-72px);opacity:0;transition:opacity .15s ease;
+  background:var(--bar);color:#fff;border:2px solid var(--orange);border-radius:999px;
+  font-family:var(--sans);font-weight:900;font-size:12px;letter-spacing:.08em;
+  text-transform:uppercase;padding:9px 16px}
+.ptr-pill.show{opacity:1}
+.ptr-pill.armed{background:var(--orange)}
