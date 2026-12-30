@@ -236,7 +236,37 @@ a{color:var(--ink)}
 .card-colors{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--orange);margin-top:3px}
 .tag{position:absolute;top:8px;left:8px;z-index:2;background:var(--orange);color:#fff;
   font-weight:900;font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:5px 9px}
-.tag.sold{background:var(--ink)}
+/* sold out: no corner tag - the photo itself takes the hit, like the
+   orange cargo seal stamped on a package. Slab SOLD in orange ink,
+   double stamp border, rotated, blended into the photo; the photo
+   underneath desaturates so the piece reads as gone */
+.card-photo{position:relative}
+.card.soldout .card-photo>img{filter:grayscale(.5) saturate(.55)}
+.sold-stamp{position:absolute;top:50%;left:50%;z-index:3;pointer-events:none;
+  transform:translate(-50%,-50%) rotate(-12deg);
+  font-family:var(--slab);font-weight:400;text-transform:uppercase;letter-spacing:.16em;
+  color:var(--orange);border:4px double var(--orange);border-radius:5px;
+  padding:7px 15px 5px;font-size:29px;line-height:1.05;white-space:nowrap;
+  background:rgba(255,255,255,.10);opacity:.94;mix-blend-mode:multiply}
+.stamp-layer{position:absolute;top:0;left:0;right:0;aspect-ratio:1/1;z-index:4;
+  display:flex;align-items:center;justify-content:center;pointer-events:none}
+.stamp-layer .sold-stamp{position:static;transform:rotate(-12deg);
+  font-size:52px;padding:12px 24px 9px}
+#modal-media.soldout .mslide img{filter:grayscale(.5) saturate(.55)}
+/* admin draft preview: a slim orange bar pinned to the bottom of
+   the shop while it renders the owner's unpublished draft */
+.preview-bar{position:fixed;left:0;right:0;bottom:0;z-index:200;background:var(--orange);
+  color:#fff;font-weight:900;letter-spacing:.1em;text-transform:uppercase;font-size:12px;
+  text-align:center;padding:10px}
+.preview-bar a{color:#fff;text-decoration:underline;margin-left:12px}
+/* admin photo-center (focal) picker: tap the cover photo, the ring
+   marks where the shop's square crop will center */
+.focal-frame{position:relative;width:190px;max-width:100%;aspect-ratio:1/1;overflow:hidden;
+  border:2px solid var(--line);cursor:crosshair;background:var(--paper2)}
+.focal-frame img{width:100%;height:100%;object-fit:cover}
+.focal-dot{position:absolute;width:20px;height:20px;border:3px solid var(--orange);
+  border-radius:50%;background:rgba(255,255,255,.35);transform:translate(-50%,-50%);
+  pointer-events:none;box-shadow:0 0 0 2px rgba(255,255,255,.65)}
 .empty{text-align:center;padding:44px 16px;border:2px dashed var(--ink2)}
 .empty-big{font-family:var(--slab);font-weight:400;text-transform:uppercase;font-size:clamp(24px,5vw,40px);margin-bottom:8px}
 .empty p{color:var(--ink2)}

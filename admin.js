@@ -87,6 +87,240 @@
   var db = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
   var CATS = ['Fleece', 'Tees', 'Shorts', "Women's", 'Slides'];
   var editMedia = [];
+  var editFocal = ''; // '' = automatic center; else "X% Y%" set in the editor
+
+  // ---------- draft: preview before publish ----------
+  // Piece changes (add / edit / delete / reorder, photos included)
+  // no longer write to the live shop the moment they are saved.
+  // They stage into a draft kept in localStorage on this phone -
+  // the same phone runs the admin and the shop, and the shop has a
+  // preview mode that reads this same draft. Publish pushes the
+  // staged changes through the exact save paths this file always
+  // used (storage uploads + apparel_items writes); Discard throws
+  // the draft away and the shop never changed. Settings, hero,
+  // tiles, calendar and the other text sections are NOT part of
+  // the draft - they still save live, as before.
+  // Draft shape: { upserts: {id: row}, inserts: [row...],
+  // deletes: [id...], order: [id...] | null }. New pieces carry a
+  // temporary "draft-..." id until publish gives them a real one.
+  // New photos ride inside the draft as data URLs and upload to
+  // storage at publish time, under the same items/ paths the old
+  // save used.
+  var DRAFT_KEY = 'usps-apparel-draft-v1';
+  function emptyDraft() { return { upserts: {}, inserts: [], deletes: [], order: null }; }
+  var draft = (function () {
+    try {
+      var d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+      if (d && d.upserts && d.inserts && d.deletes) return d;
+    } catch (e) {}
+    return emptyDraft();
+  })();
+  function saveDraft() {
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); return true; }
+    catch (e) { return false; } // quota: photos/videos as data URLs are heavy
+  }
+  function draftCount() {
+    return draft.inserts.length + draft.deletes.length +
+      Object.keys(draft.upserts).length + (draft.order ? 1 : 0);
+  }
+  function isDraftInsert(id) {
+    return draft.inserts.some(function (r) { return String(r.id) === String(id); });
+  }
+  function findMerged(id) {
+    return (window._items || []).filter(function (i) { return String(i.id) === String(id); })[0] || null;
+  }
+  // The list the admin works on: live rows with the draft laid
+  // over them - upserts replace, deletes vanish, inserts append,
+  // and a staged order rearranges the whole list.
+  function mergedItems() {
+    var del = {};
+    draft.deletes.forEach(function (id) { del[String(id)] = true; });
+    var out = [];
+    (window._liveItems || []).forEach(function (it) {
+      if (del[String(it.id)]) return;
+      out.push(draft.upserts[String(it.id)] || it);
+    });
+    draft.inserts.forEach(function (r) { out.push(r); });
+    if (draft.order) {
+      var pos = {}, fb = {};
+      draft.order.forEach(function (id, i) { pos[String(id)] = i; });
+      out.forEach(function (it, i) { fb[String(it.id)] = i; });
+      out.sort(function (a, b) {
+        var pa = String(a.id) in pos ? pos[String(a.id)] : 100000 + fb[String(a.id)];
+        var pb = String(b.id) in pos ? pos[String(b.id)] : 100000 + fb[String(b.id)];
+        return pa - pb;
+      });
+    }
+    return out;
+  }
+  function applyDraftToView() { window._items = mergedItems(); }
+  function renderDraftBar() {
+    var bar = document.getElementById('draft-bar');
+    if (!bar) return;
+    var n = draftCount();
+    bar.classList.toggle('hidden', !n);
+    if (n) document.getElementById('draft-status').textContent =
+      'Draft: ' + n + (n === 1 ? ' change' : ' changes') + ' not live';
+  }
+  // True once the focal column exists on apparel_items (the
+  // add-focal paste). Detected from the rows themselves: select *
+  // only returns the key when the column is there. Until then a
+  // piece simply carries no focal key on publish, so nothing breaks.
+  function focalSupported() {
+    return (window._liveItems || []).some(function (i) { return i && ('focal' in i); });
+  }
+  function fileToDataURL(f) {
+    return new Promise(function (res) {
+      var r = new FileReader();
+      r.onload = function () { res(r.result); };
+      r.onerror = function () { res(null); };
+      r.readAsDataURL(f);
+    });
+  }
+  function dataUrlToBlob(u) {
+    var parts = String(u).split(',');
+    var mime = (parts[0].match(/:(.*?);/) || [])[1] || 'application/octet-stream';
+    var bin = atob(parts[1] || '');
+    var arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: mime });
+  }
+  function extForMime(mime) {
+    return { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
+      'image/gif': 'gif', 'video/mp4': 'mp4', 'video/quicktime': 'mov',
+      'video/webm': 'webm' }[mime] || 'bin';
+  }
+
+  // ---------- publish / discard / preview ----------
+  var publishing = false;
+  function publishDraft() {
+    if (publishing || !draftCount()) return;
+    publishing = true;
+    say('Checking your login...');
+    ensureSession().then(function (ok) {
+      if (!ok) { publishing = false; say(SESSION_MSG); return; }
+      say('Publishing your draft...');
+      var idMap = {};       // temporary draft id -> real id, for the order pass
+      var uploadCache = {}; // the same data URL can sit in media AND a color row - upload it once
+      function uploadDataUrl(u) {
+        if (!uploadCache[u]) {
+          uploadCache[u] = Promise.resolve().then(function () {
+            var blob = dataUrlToBlob(u);
+            var path = 'items/' + Date.now() + '-' + Math.floor(Math.random() * 1e6) + '.' + extForMime(blob.type);
+            return db.storage.from('apparel-photos').upload(path, blob).then(function (r) {
+              if (r.error) throw r.error;
+              return db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl;
+            });
+          });
+        }
+        return uploadCache[u];
+      }
+      // A staged row with every data: photo swapped for its
+      // uploaded storage link - the same links the old save wrote.
+      function resolveMedia(row) {
+        var out = JSON.parse(JSON.stringify(row));
+        var jobs = [];
+        (out.media || []).forEach(function (m) {
+          if (m.u && m.u.indexOf('data:') === 0) {
+            jobs.push(uploadDataUrl(m.u).then(function (url) { m.u = url; }));
+          }
+        });
+        (out.variants || []).forEach(function (v) {
+          if (v.image && v.image.indexOf('data:') === 0) {
+            jobs.push(uploadDataUrl(v.image).then(function (url) { v.image = url; }));
+          }
+        });
+        return Promise.all(jobs).then(function () { return out; });
+      }
+      function prepRow(row, keepSort) {
+        var r = {};
+        Object.keys(row).forEach(function (k) { if (k !== 'id') r[k] = row[k]; });
+        if (!keepSort) delete r.sort;
+        // No focal column yet and nothing to set: leave the key
+        // off entirely so the write cannot fail on it. A focal
+        // that IS set goes in - and if the column is missing the
+        // write errors and the message below names the paste.
+        if (r.focal == null && !focalSupported()) delete r.focal;
+        return r;
+      }
+      // Each staged change is struck off the draft the moment it
+      // lands, so if a later step fails, Publish again only
+      // retries what is left - nothing is ever written twice.
+      var chain = Promise.resolve();
+      draft.inserts.slice().forEach(function (row) {
+        chain = chain.then(function () {
+          return resolveMedia(row).then(function (resolved) {
+            return db.from('apparel_items').insert(prepRow(resolved, true)).select('id').then(function (res) {
+              if (res.error) throw res.error;
+              if (res.data && res.data[0]) idMap[String(row.id)] = res.data[0].id;
+              draft.inserts = draft.inserts.filter(function (r) { return r !== row; });
+              saveDraft();
+            });
+          });
+        });
+      });
+      Object.keys(draft.upserts).forEach(function (key) {
+        var row = draft.upserts[key];
+        chain = chain.then(function () {
+          return resolveMedia(row).then(function (resolved) {
+            return db.from('apparel_items').update(prepRow(resolved, false)).eq('id', row.id).then(function (res) {
+              if (res.error) throw res.error;
+              delete draft.upserts[key];
+              saveDraft();
+            });
+          });
+        });
+      });
+      draft.deletes.slice().forEach(function (id) {
+        chain = chain.then(function () {
+          return db.from('apparel_items').delete().eq('id', id).then(function (res) {
+            if (res.error) throw res.error;
+            draft.deletes = draft.deletes.filter(function (x) { return String(x) !== String(id); });
+            saveDraft();
+          });
+        });
+      });
+      chain = chain.then(function () {
+        if (!draft.order) return;
+        var gone = {};
+        draft.deletes.forEach(function (id) { gone[String(id)] = true; });
+        var finalIds = draft.order
+          .map(function (id) { return idMap[String(id)] || id; })
+          .filter(function (id) { return !gone[String(id)]; });
+        return Promise.all(finalIds.map(function (id, idx) {
+          return db.from('apparel_items').update({ sort: (idx + 1) * 10 }).eq('id', id)
+            .then(function (res) { if (res.error) throw res.error; });
+        })).then(function () { draft.order = null; saveDraft(); });
+      });
+      chain.then(function () {
+        publishing = false;
+        draft = emptyDraft();
+        try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+        renderDraftBar();
+        say('Published — your changes are live on the shop now.');
+        loadItems();
+      }, function (err) {
+        publishing = false;
+        var msg = (err && err.message) || 'unknown error';
+        if (/focal/i.test(msg)) msg += ' — run the add-focal paste once (SQL Editor, paste add-focal.txt, Run), then tap Publish again.';
+        say('Publish hit a problem: ' + msg + ' — your draft is still saved, nothing was discarded.');
+        renderDraftBar();
+      });
+    });
+  }
+  document.getElementById('draft-publish').addEventListener('click', publishDraft);
+  document.getElementById('draft-preview').addEventListener('click', function () {
+    window.open('index.html?preview=1', '_blank');
+  });
+  document.getElementById('draft-discard').addEventListener('click', function () {
+    if (!armDelete(this, 'draft-discard', 'Tap again to throw the draft away')) return;
+    draft = emptyDraft();
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    applyDraftToView();
+    renderItems();
+    renderDraftBar();
+    say('Draft discarded — the live shop never changed.');
+  });
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -353,6 +587,8 @@
     // The color editor's photo pickers list these photos - keep
     // them in step whenever the piece's photos change.
     if (typeof renderVariantRows === 'function') renderVariantRows();
+    // The photo-center editor follows the cover photo.
+    if (typeof renderFocal === 'function') renderFocal();
   }
   document.getElementById('media-current').addEventListener('click', function (e) {
     var rm = e.target.getAttribute('data-rm');
@@ -372,7 +608,7 @@
     if (order.length !== old.length || order.indexOf(-1) !== -1) { renderThumbs(); return; }
     editMedia = order.map(function (n) { return old[n]; });
     renderThumbs();
-    say('Photo order set — the first photo is the cover. Save the piece to make it live.');
+    say('Photo order set — the first photo is the cover. Save the piece to stage it in your draft.');
   });
 
   // ---------- item colors (variants) ----------
@@ -477,24 +713,20 @@
       var f = input.files[0];
       var btn = e.target;
       btn.disabled = true;
-      say('Uploading color photo...');
-      var ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
-      var path = 'items/' + Date.now() + '-c' + idx + '.' + ext;
-      ensureSession().then(function (ok) {
-        if (!ok) { btn.disabled = false; say(SESSION_MSG); return; }
-        return db.storage.from('apparel-photos').upload(path, f);
-      }).then(function (r) {
-        if (!r) return;
+      say('Adding color photo...');
+      // Staged, not uploaded: the photo rides in the draft as a
+      // data URL and uploads to storage when the piece is
+      // published - the same as the piece's own photos.
+      fileToDataURL(f).then(function (u) {
         btn.disabled = false;
-        if (r.error) { say(isAuthError(r.error) ? SESSION_MSG : 'Upload failed: ' + r.error.message); return; }
-        var url = db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl;
-        editVariants[idx].image = url;
-        if (!editMedia.some(function (m) { return m.u === url; })) {
-          editMedia.push({ t: 'img', u: url });
+        if (!u) { say('That photo could not be read — try another one.'); return; }
+        editVariants[idx].image = u;
+        if (!editMedia.some(function (m) { return m.u === u; })) {
+          editMedia.push({ t: 'img', u: u });
           renderThumbs();
         }
         renderVariantRows();
-        say('Color photo uploaded - it is also in the piece\'s photos above. Save the piece to make it live.');
+        say('Color photo added - it is also in the piece\'s photos above. It goes live when you publish the piece.');
       });
       return;
     }
@@ -511,6 +743,68 @@
   });
   renderVariantRows();
 
+  // ---------- photo center (focal) ----------
+  // The shop crops every cover photo into a square. Where the
+  // crop centers decides what survives it - a face near the top
+  // of a tall photo needs the center high, not in the middle.
+  // The owner taps the cover photo (or drags the two sliders) and
+  // the point is stored on the piece as focal "X% Y%"; the shop's
+  // card() uses it ahead of its built-in filename defaults.
+  // Empty focal = automatic (the shop's defaults / dead center).
+  function parseFocal(f) {
+    var m = String(f || '').match(/(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%/);
+    return m ? { x: parseFloat(m[1]), y: parseFloat(m[2]) } : null;
+  }
+  function renderFocal() {
+    var box = document.getElementById('focal-box');
+    if (!box) return;
+    var note = document.getElementById('focal-nophoto');
+    var cover = null;
+    editMedia.forEach(function (m) { if (!cover && m.t === 'img') cover = m.u; });
+    if (!cover) {
+      box.classList.add('hidden');
+      if (note) note.classList.remove('hidden');
+      return;
+    }
+    box.classList.remove('hidden');
+    if (note) note.classList.add('hidden');
+    var img = document.getElementById('focal-img');
+    if (img.getAttribute('src') !== cover) img.src = cover;
+    img.style.objectPosition = editFocal || '50% 50%';
+    var xy = parseFocal(editFocal);
+    var dot = document.getElementById('focal-dot');
+    dot.style.left = (xy ? xy.x : 50) + '%';
+    dot.style.top = (xy ? xy.y : 50) + '%';
+    document.getElementById('focal-x').value = xy ? xy.x : 50;
+    document.getElementById('focal-y').value = xy ? xy.y : 50;
+    document.getElementById('focal-state').textContent = editFocal
+      ? 'Center set by you: ' + editFocal + ' — the shop crops the cover photo around this point.'
+      : 'Automatic center right now. Tap the photo — or use the sliders — to choose where it centers.';
+  }
+  function setFocal(x, y) {
+    x = Math.max(0, Math.min(100, Math.round(x)));
+    y = Math.max(0, Math.min(100, Math.round(y)));
+    editFocal = x + '% ' + y + '%';
+    renderFocal();
+  }
+  document.getElementById('focal-frame').addEventListener('click', function (e) {
+    var r = this.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    setFocal((e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100);
+  });
+  document.getElementById('focal-x').addEventListener('input', function () {
+    var xy = parseFocal(editFocal);
+    setFocal(parseInt(this.value, 10), xy ? xy.y : 50);
+  });
+  document.getElementById('focal-y').addEventListener('input', function () {
+    var xy = parseFocal(editFocal);
+    setFocal(xy ? xy.x : 50, parseInt(this.value, 10));
+  });
+  document.getElementById('focal-reset').addEventListener('click', function () {
+    editFocal = '';
+    renderFocal();
+  });
+
   // ---------- items ----------
   function clearForm() {
     ['item-id', 'item-name', 'item-price', 'item-sizes', 'item-details'].forEach(function (id) {
@@ -521,6 +815,7 @@
     document.getElementById('item-media').value = '';
     editMedia = [];
     editVariants = [];
+    editFocal = '';
     renderThumbs();
     renderVariantRows();
   }
@@ -542,34 +837,29 @@
     var name = document.getElementById('item-name').value.trim();
     if (!name) { sayItem('Give the piece a name first.', true); return; }
     btn.disabled = true;
-    sayItem('Checking your login...');
-    ensureSession().then(function (ok) {
-      if (!ok) { btn.disabled = false; sayItem(SESSION_MSG, true); return; }
-      doItemSave(btn, name);
-    });
+    sayItem('Adding to your draft...');
+    stageItemSave(btn, name);
   });
 
-  function doItemSave(btn, name) {
+  // Saving a piece stages it in the draft - nothing is uploaded
+  // and nothing is written. Picked photos/videos are read into
+  // data URLs so the draft (and the shop's preview of it) carries
+  // them; publish uploads them to storage and writes the row,
+  // through the same paths this save always used.
+  function stageItemSave(btn, name) {
     var picked = Array.prototype.slice.call(document.getElementById('item-media').files);
-    var images = picked.filter(function (f) { return f.type.indexOf('image') === 0; });
-    var videos = picked.filter(function (f) { return f.type.indexOf('video') === 0; });
-    var jobs = images.concat(videos).map(function (f) {
-      return { f: f, t: f.type.indexOf('video') === 0 ? 'vid' : 'img' };
-    });
     var added = [];
-    function uploadNext(i) {
-      if (i >= jobs.length) { finishSave(); return; }
-      sayItem('Uploading ' + (i + 1) + ' of ' + jobs.length + '...');
-      var job = jobs[i];
-      var ext = (job.f.name.split('.').pop() || 'bin').toLowerCase();
-      var path = 'items/' + Date.now() + '-' + i + '.' + ext;
-      db.storage.from('apparel-photos').upload(path, job.f).then(function (r) {
-        if (r.error) { sayItem(isAuthError(r.error) ? SESSION_MSG : 'Upload failed: ' + r.error.message, true); btn.disabled = false; return; }
-        added.push({ t: job.t, u: db.storage.from('apparel-photos').getPublicUrl(path).data.publicUrl });
-        uploadNext(i + 1);
+    var i = 0;
+    function next() {
+      if (i >= picked.length) { finishStage(); return; }
+      var f = picked[i++];
+      sayItem('Reading photo ' + i + ' of ' + picked.length + '...');
+      fileToDataURL(f).then(function (u) {
+        if (u) added.push({ t: f.type.indexOf('video') === 0 ? 'vid' : 'img', u: u });
+        next();
       });
     }
-    function finishSave() {
+    function finishStage() {
       var row = {
         name: name,
         price: document.getElementById('item-price').value.trim(),
@@ -579,29 +869,45 @@
         media: editMedia.concat(added),
         variants: collectVariants(editVariants),
         is_new: document.getElementById('item-new').checked,
-        sold_out: document.getElementById('item-sold').checked
+        sold_out: document.getElementById('item-sold').checked,
+        focal: editFocal || null
       };
       // No sort in the row on purpose: ordering is set ONLY by
       // dragging / the move buttons in Your pieces. An edit leaves
       // the piece's saved sort untouched, and a brand-new piece is
       // appended at the end of its category below.
       var id = document.getElementById('item-id').value;
-      var q;
-      if (id) {
-        q = db.from('apparel_items').update(row).eq('id', id);
+      if (id && isDraftInsert(id)) {
+        // Re-saving a piece that only exists in the draft yet:
+        // replace its staged row, keeping its id and place.
+        draft.inserts = draft.inserts.map(function (r) {
+          if (String(r.id) !== String(id)) return r;
+          row.id = r.id;
+          row.sort = r.sort;
+          return row;
+        });
+      } else if (id) {
+        var existing = findMerged(id);
+        row.id = existing ? existing.id : id;
+        draft.upserts[String(row.id)] = row;
       } else {
+        row.id = 'draft-' + Date.now();
         row.sort = nextSortFor(row.category);
-        q = db.from('apparel_items').insert(row);
+        draft.inserts.push(row);
+        if (draft.order) draft.order.push(row.id);
       }
-      q.then(function (r) {
-        btn.disabled = false;
-        if (r.error) { sayItem(isAuthError(r.error) ? SESSION_MSG : 'Save failed: ' + r.error.message, true); return; }
-        sayItem('Saved - "' + name + '" is live. Form is clear, add the next one.');
-        clearForm();
-        loadItems();
-      });
+      btn.disabled = false;
+      if (!saveDraft()) {
+        sayItem('Your draft is too big to keep on this phone — photos and videos are heavy. Publish what you have, then add the rest.', true);
+        return;
+      }
+      applyDraftToView();
+      renderItems();
+      renderDraftBar();
+      sayItem('In your draft — "' + name + '" is NOT live yet. Preview it above, then Publish.');
+      clearForm();
     }
-    if (jobs.length) uploadNext(0); else finishSave();
+    next();
   }
 
   // ---------- your pieces: filter, drag + button reorder ----------
@@ -654,29 +960,20 @@
     items.forEach(function (it) { merged.push(inVis[String(it.id)] ? newVis[k++] : it); });
     window._items = merged;
   }
+  // Reordering stages into the draft like every other piece
+  // change: the full new order is remembered, and Publish writes
+  // the sort numbers (10, 20, 30...) through in one pass.
   function persistItemOrder() {
     var items = window._items || [];
-    var jobs = [];
-    items.forEach(function (it, idx) {
-      var ns = (idx + 1) * 10;
-      if (it.sort !== ns) {
-        it.sort = ns;
-        jobs.push(db.from('apparel_items').update({ sort: ns }).eq('id', it.id));
-      }
-    });
-    if (!jobs.length) return;
-    say('Saving the new order...');
-    Promise.all(jobs).then(function (rs) {
-      var bad = null;
-      rs.forEach(function (r) { if (r && r.error && !bad) bad = r.error; });
-      if (bad) {
-        say('Order save hit a problem: ' + bad.message + ' — reloading the list.');
-        loadItems();
-        return;
-      }
-      say('Order saved — the site now shows your pieces in this order.');
-      renderItems();
-    });
+    items.forEach(function (it, idx) { it.sort = (idx + 1) * 10; });
+    draft.order = items.map(function (it) { return it.id; });
+    if (!saveDraft()) {
+      say('Your draft is too big to keep on this phone — publish what you have, then reorder.');
+      return;
+    }
+    renderDraftBar();
+    renderItems();
+    say('New order is in your draft — Publish to make it live.');
   }
   function moveItem(id, dir) {
     var vis = visibleItems();
@@ -710,11 +1007,40 @@
   function loadItems() {
     db.from('apparel_items').select('*').order('sort').order('created_at').then(function (r) {
       var items = r.data || [];
-      window._items = items;
-      setDash('dash-items', items.length);
+      window._liveItems = items;
+      applyDraftToView();
+      setDash('dash-items', (window._items || []).length);
       renderItems();
       renderTileRows();
+      renderDraftBar();
     });
+  }
+  // Deleting stages too: the piece leaves the admin list and the
+  // preview right away, but the live row is only deleted when
+  // the draft is published. Discarding the draft brings it back.
+  function stageDelete(id) {
+    var it = findMerged(id);
+    var label = it ? it.name : 'Piece';
+    if (isDraftInsert(id)) {
+      draft.inserts = draft.inserts.filter(function (r) { return String(r.id) !== String(id); });
+    } else {
+      var realId = it ? it.id : id;
+      if (!draft.deletes.some(function (x) { return String(x) === String(realId); })) {
+        draft.deletes.push(realId);
+      }
+      delete draft.upserts[String(realId)];
+    }
+    if (draft.order) {
+      draft.order = draft.order.filter(function (x) { return String(x) !== String(id); });
+    }
+    if (!saveDraft()) {
+      say('Your draft is too big to keep on this phone — publish what you have first.');
+      return;
+    }
+    applyDraftToView();
+    renderItems();
+    renderDraftBar();
+    say('"' + label + '" is in your draft to be deleted — Publish to make it final, Discard to keep it.');
   }
   document.getElementById('items-list').addEventListener('click', function (e) {
     var mvUp = e.target.getAttribute('data-move-up');
@@ -738,6 +1064,7 @@
       document.getElementById('item-media').value = '';
       editMedia = (it.media || []).slice();
       editVariants = variantsFromItem(it);
+      editFocal = it.focal || '';
       renderThumbs();
       renderVariantRows();
       var addSec = document.querySelector('.admin-sec[data-sec="add"]');
@@ -747,10 +1074,7 @@
     }
     if (del) {
       if (!armDelete(e.target, 'item:' + del)) return;
-      db.from('apparel_items').delete().eq('id', del).then(function (r) {
-        if (r.error) say('Delete failed: ' + r.error.message);
-        else { say('Piece deleted.'); loadItems(); }
-      });
+      stageDelete(del);
     }
   });
 

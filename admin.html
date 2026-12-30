@@ -7,7 +7,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="admin-icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Apparel Admin">
-<link rel="stylesheet" href="style.css?v=36">
+<link rel="stylesheet" href="style.css?v=42">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=30"></script>
 </head>
@@ -36,6 +36,13 @@
       <div class="dash-cell" data-goto="sec-emails" role="button" tabindex="0"><span class="dash-num" id="dash-emails">-</span><span class="dash-label">Email list</span></div>
       <a class="dash-view" href="index.html" target="_blank" rel="noopener">View site</a>
     </div>
+    <div id="draft-bar" class="panel hidden" style="border:2px solid var(--orange)">
+      <p id="draft-status" style="font-weight:800;margin:0 0 4px"></p>
+      <p class="note" style="margin:0 0 10px">Your piece changes are being kept in a draft on this phone — the live shop does not change until you publish. Preview shows you the shop exactly as it will look.</p>
+      <button class="btn btn-dark btn-small" id="draft-publish">Publish — make it live</button>
+      <button class="btn btn-line btn-small" id="draft-preview">Preview</button>
+      <button class="btn btn-line btn-small" id="draft-discard">Discard draft</button>
+    </div>
     <p id="status"></p>
     <button class="btn btn-line btn-small" id="logout-btn">Log out</button>
 
@@ -58,13 +65,24 @@
       <label>Photos + videos — drag the thumbnails to reorder; the first photo is the cover</label>
       <input id="item-media" type="file" accept="image/*,video/*" multiple>
       <div class="thumbs" id="media-current"></div>
+      <label>Photo center — where the cover photo centers when the shop crops it square</label>
+      <div id="focal-box" class="hidden">
+        <div class="focal-frame" id="focal-frame"><img id="focal-img" alt=""><span class="focal-dot" id="focal-dot"></span></div>
+        <label>Left – right</label>
+        <input type="range" id="focal-x" min="0" max="100" value="50">
+        <label>Up – down</label>
+        <input type="range" id="focal-y" min="0" max="100" value="50">
+        <button type="button" class="btn btn-line btn-small" id="focal-reset" style="margin-top:8px">Reset — automatic center</button>
+        <p class="note" id="focal-state"></p>
+      </div>
+      <p class="note" id="focal-nophoto">Add a photo above and you can set where it centers.</p>
       <label>Colors (optional)</label>
       <p class="note" style="margin-top:0">Only for the SAME piece in more than one color - the colors live inside the one listing, and the shopper picks on the piece's page. The first color is the cover photo. For each color: name it, then pick one of the piece's photos above, paste a photo link, or upload a new photo. Leave this empty for a one-color piece.</p>
       <div id="variant-rows"></div>
       <button type="button" class="btn btn-line btn-small" id="variant-add" style="margin-top:10px">Add a color</button>
       <label class="check"><input type="checkbox" id="item-new"> Mark as NEW</label>
       <label class="check"><input type="checkbox" id="item-sold"> Sold out</label>
-      <button class="btn btn-dark" id="item-save" style="margin-top:14px">Save piece</button>
+      <button class="btn btn-dark" id="item-save" style="margin-top:14px">Save piece to draft</button>
       <p id="item-save-msg" class="save-msg" role="status"></p>
       <button class="btn btn-line" id="item-clear" style="margin-top:14px">Clear form</button>
     </div>
@@ -75,7 +93,7 @@
     <h2 class="sec-toggle" id="sec-items" tabindex="0" role="button" aria-expanded="false">Your pieces</h2>
     <div class="sec-body">
     <div class="chip-row" id="items-filter"></div>
-    <p class="note">Drag the &#10495; handle — or tap &uarr; &darr; — to change the order. The site shows your pieces in this order, and the new order saves itself.</p>
+    <p class="note">Drag the &#10495; handle — or tap &uarr; &darr; — to change the order. The new order stages into your draft at the top of this page, and goes live when you publish.</p>
     <div id="items-list"></div>
     </div>
     </div>
@@ -187,6 +205,6 @@
     </div>
   </div>
 </div>
-<script src="admin.js?v=33"></script>
+<script src="admin.js?v=34"></script>
 </body>
 </html>

@@ -448,27 +448,37 @@
   // Every card photo sits in the same square frame (cover crop, see
   // style.css). A few of the owner's tall phone photos need their
   // crop window shifted so the piece stays in frame - keyed by photo
-  // file name; anything not listed crops from the center.
+  // file name; anything not listed crops from the center. A focal
+  // set on the piece itself in the admin overrides this map.
   var CARD_FOCAL = {
     'closet-hermes-belt.jpg': 'center 40%',
     'closet-fendi-shorts.jpg': 'center 55%',
     'closet-celine-pants.jpg': 'center 30%'
   };
-  function focalOf(url) {
+  function focalOf(item, url) {
+    // A focal set on the piece itself in the admin ("X% Y%") wins
+    // over the built-in filename defaults below.
+    if (item && item.focal) {
+      var f = String(item.focal).trim();
+      if (f) return f;
+    }
     var base = String(url || '').split('/').pop().split('?')[0];
     return CARD_FOCAL[base] || '';
   }
   function card(item) {
     var tags = '';
-    if (item.sold_out) tags = '<span class="tag sold">Sold out</span>';
-    else if (item.is_new) tags = '<span class="tag">New</span>';
+    if (item.is_new && !item.sold_out) tags = '<span class="tag">New</span>';
+    // Sold out is not a corner tag anymore: the photo itself gets
+    // stamped (see .sold-stamp in style.css) and desaturated.
+    var stamp = item.sold_out ? '<span class="sold-stamp">Sold</span>' : '';
     var cover = coverOf(item);
-    var focal = cover ? focalOf(cover) : '';
+    var focal = cover ? focalOf(item, cover) : '';
     var photo = cover ? '<img src="' + esc(cover) + '" alt="" loading="lazy"' +
       (focal ? ' style="object-position:' + focal + '"' : '') + '>'
       : '<div class="no-photo"><img src="logo.png" alt=""></div>';
     var vcount = variantsOf(item).length;
-    return '<div class="card" data-item="' + item.id + '">' + tags + photo +
+    return '<div class="card' + (item.sold_out ? ' soldout' : '') + '" data-item="' + item.id + '">' + tags +
+      '<div class="card-photo">' + photo + stamp + '</div>' +
       '<div class="card-body"><div class="card-name">' + esc(item.name) + '</div>' +
       (item.price ? '<div class="card-price">' + esc(item.price) + '</div>' : '') +
       (vcount > 1 ? '<div class="card-colors">+' + vcount + ' colors</div>' : '') +
@@ -680,7 +690,9 @@
                '<button class="mnav next" id="mnext" aria-label="Next angle">&#8250;</button>' : '') +
       '<button class="mzoom" id="mzoom" aria-label="Zoom photo">&#8853;</button>' +
       (multi ? '<div class="mdots" id="mdots">' + dots + '</div>' : '') +
+      (item.sold_out ? '<div class="stamp-layer"><span class="sold-stamp big">Sold</span></div>' : '') +
       thumbs;
+    document.getElementById('modal-media').classList.toggle('soldout', !!item.sold_out);
     var track = document.getElementById('mtrack');
     track.addEventListener('scroll', function () {
       curIdx = Math.max(0, Math.min(curMedia.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
@@ -702,7 +714,6 @@
     });
     syncModalUI();
     document.getElementById('modal-tags').innerHTML =
-      (item.sold_out ? '<span class="tag sold">Sold out</span>' : '') +
       (item.is_new && !item.sold_out ? '<span class="tag">New</span>' : '');
     document.getElementById('modal-name').textContent = item.name;
     document.getElementById('modal-price').textContent = item.price || '';
@@ -1335,6 +1346,52 @@
     showHero(u, c, c);
   }
 
+  // ---------- admin draft preview ----------
+  // The owner edits pieces in the admin into a draft (localStorage,
+  // this same phone) and opens the shop with ?preview=1 to see it
+  // before publishing. When the flag is set AND a non-empty draft
+  // exists, items render from the draft merged over the live rows,
+  // a PREVIEW bar rides at the bottom of the screen, and nothing
+  // merged is ever written into the shop's own snapshot cache -
+  // the real shop on this phone stays the real shop.
+  var DRAFT_KEY = 'usps-apparel-draft-v1';
+  var previewDraft = null;
+  try {
+    if (/[?&]preview=1/.test(location.search)) {
+      var pd = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+      if (pd && ((pd.inserts && pd.inserts.length) ||
+          (pd.deletes && pd.deletes.length) ||
+          (pd.upserts && Object.keys(pd.upserts).length) || pd.order)) {
+        previewDraft = pd;
+      }
+    }
+  } catch (e) {}
+  function mergeDraftItems(rows) {
+    var del = {};
+    (previewDraft.deletes || []).forEach(function (id) { del[String(id)] = true; });
+    var ups = previewDraft.upserts || {};
+    var out = [];
+    (rows || []).forEach(function (it) {
+      if (del[String(it.id)]) return;
+      out.push(ups[String(it.id)] || it);
+    });
+    (previewDraft.inserts || []).forEach(function (r) { out.push(r); });
+    if (previewDraft.order) {
+      var pos = {}, fb = {};
+      previewDraft.order.forEach(function (id, i) { pos[String(id)] = i; });
+      out.forEach(function (it, i) { fb[String(it.id)] = i; });
+      out.sort(function (a, b) {
+        var pa = String(a.id) in pos ? pos[String(a.id)] : 100000 + fb[String(a.id)];
+        var pb = String(b.id) in pos ? pos[String(b.id)] : 100000 + fb[String(b.id)];
+        return pa - pb;
+      });
+      // The rails order by the sort field, so keep it in step
+      // with the staged order (in-memory only - never persisted).
+      out.forEach(function (it, i) { it.sort = (i + 1) * 10; });
+    }
+    return out;
+  }
+
   // ---------- load ----------
   // Refresh-glitch fix. The page used to ship empty shells (empty
   // rails, empty tiles, a "Coming Soon" closet, an empty grid) and
@@ -1400,7 +1457,7 @@
       snapFP.settings = fpOf(snap.settings);
       snapFP.cats = fpOf(snap.cats);
       snapFP.items = fpOf(snap.items);
-      if (snap.items) ITEMS = snap.items;
+      if (snap.items) ITEMS = previewDraft ? mergeDraftItems(snap.items) : snap.items;
       if (snap.cats && snap.cats.length) CATS = snap.cats.filter(function (n) { return !isClosetCat(n); });
     }
   } catch (e) {}
@@ -1414,6 +1471,12 @@
   renderCart();
   renderCalendar();
   applyRoute();
+  if (previewDraft) {
+    var pb = document.createElement('div');
+    pb.className = 'preview-bar';
+    pb.innerHTML = 'Preview — not live <a href="index.html">See the real shop</a>';
+    document.body.appendChild(pb);
+  }
   if (!db) { if (!snap.settings) renderHero(''); return; } // config not pasted yet - page still renders, built-in hero shows
   // 2) Fresh fetch: apply only the slices that actually changed.
   function applyFresh(kind, data, apply) {
@@ -1441,6 +1504,17 @@
     }
   });
   db.from('apparel_items').select('*').order('sort').order('created_at').then(function (r) {
-    if (r.data) applyFresh('items', r.data, applyItems);
+    if (r.data) {
+      if (previewDraft) {
+        // Preview: render the draft over the fresh live rows, but
+        // keep the snapshot cache holding the LIVE rows only.
+        snap.items = r.data;
+        snapFP.items = fpOf(r.data);
+        persistSnap();
+        applyItems(mergeDraftItems(r.data));
+      } else {
+        applyFresh('items', r.data, applyItems);
+      }
+    }
   });
 })();
