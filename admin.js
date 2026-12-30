@@ -183,6 +183,8 @@
   var editMedia = [];
   var editFocal = ''; // '' = automatic center; else "X% Y%" set in the editor
   var editClosetCat = ''; // '' = no Closet section; else one of CLOSET_SECTIONS
+  var editCondition = ''; // '' = no grade; else a grade or a Custom typing
+  var editConditionCustom = false; // true while the Custom chip is the picker
 
   // ---------- draft: preview before publish ----------
   // Piece changes (add / edit / delete / reorder, photos included)
@@ -307,6 +309,21 @@
     }
     return '';
   }
+  // The condition grades a Closet piece can carry (the
+  // closet-condition paste adds the column). Three grades and
+  // nothing else: no wear counts (a stated "worn 1x" goes
+  // stale the moment the piece is worn or posted again, and
+  // buyers doubt it) and no tag claims (his pieces carry brand
+  // tags, never retail tags - a tag fact belongs in the
+  // Details notes, never in the grade). Same detect-from-the-
+  // rows support test as closet_cat.
+  var CONDITION_GRADES = ['New', 'Excellent', 'Worn'];
+  function conditionSupported() {
+    return (window._liveItems || []).some(function (i) { return i && ('condition' in i); });
+  }
+  function isConditionGrade(v) {
+    return CONDITION_GRADES.indexOf(v) !== -1;
+  }
   // ---------- column probes (conditional paste notes) ----------
   // The editor's focal/hidden paste notes only earn their place
   // while a column is genuinely missing. At load, probe each one
@@ -330,6 +347,7 @@
     probeColumn('focal', 'focal-paste-note');
     probeColumn('hidden', 'hidden-paste-note');
     probeColumn('closet_cat', 'closet-cat-paste-note');
+    probeColumn('condition', 'condition-paste-note');
   }
   function fileToDataURL(f) {
     return new Promise(function (res) {
@@ -510,6 +528,13 @@
         // write errors and the message below names the
         // closet-cat paste.
         if (r.closet_cat == null && !closetCatSupported()) delete r.closet_cat;
+        // And for condition: only closet pieces carry the key
+        // at all (see the editor save); an unset grade is left
+        // off the write until the column exists, and a grade
+        // that IS picked goes in - if the column is missing
+        // the write errors and the message below names the
+        // closet-condition paste.
+        if (r.condition == null && !conditionSupported()) delete r.condition;
         return r;
       }
       // Each staged change is struck off the draft the moment it
@@ -577,6 +602,7 @@
         if (/focal/i.test(msg)) msg += ' — run the add-focal paste once (SQL Editor, paste add-focal.txt, Run), then tap Publish again.';
         if (/hidden/i.test(msg)) msg += ' — run the add-hidden paste once (SQL Editor, paste add-hidden.txt, Run), then tap Publish again.';
         if (/closet_cat/i.test(msg)) msg += ' — run the closet-cat paste once (SQL Editor, paste closet-cat.txt, Run), then tap Publish again.';
+        if (/condition/i.test(msg)) msg += ' — run the closet-condition paste once (SQL Editor, paste closet-condition.txt, Run), then tap Publish again.';
         say('Publish hit a problem: ' + msg + ' — your draft is still saved, nothing was discarded.');
         renderDraftBar();
       });
@@ -871,6 +897,7 @@
         '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
     }).join('');
     renderClosetSection();
+    renderCondition();
   }
   // ---------- closet section (piece editor) ----------
   // Only a Sossa's Closet piece has a section on the Closet
@@ -897,6 +924,56 @@
     if (!chip) return;
     editClosetCat = chip.getAttribute('data-ccat') || '';
     renderClosetSection();
+  });
+  // ---------- condition grade (piece editor) ----------
+  // A Closet piece's condition is a grade picked from bubbles,
+  // not a sentence typed into Details: grades stay true (a
+  // wear count decays the moment the piece is worn or posted
+  // again), and the picked grade shows on the shop as a filled
+  // bubble in a Condition row next to Color and Size. Only a
+  // closet piece shows the picker, like the Closet section
+  // above. Custom is the escape hatch for a wording the three
+  // grades do not cover - it stores exactly what he types, so
+  // nothing he writes is ever trapped.
+  function renderCondition() {
+    var group = document.getElementById('condition-group');
+    if (!group) return;
+    var sel = document.getElementById('item-category');
+    var closet = isClosetCat(sel ? sel.value : '');
+    group.classList.toggle('hidden', !closet);
+    if (!closet) return;
+    var box = document.getElementById('item-condition-chips');
+    if (!box) return;
+    box.innerHTML = [''].concat(CONDITION_GRADES).map(function (g) {
+      var on = !editConditionCustom && editCondition === g;
+      return '<button type="button" class="chip' + (on ? ' on' : '') +
+        '" data-cond="' + esc(g) + '">' + esc(g || 'None') + '</button>';
+    }).join('') + '<button type="button" class="chip' + (editConditionCustom ? ' on' : '') +
+      '" data-cond="__custom">Custom</button>';
+    var inp = document.getElementById('item-condition-custom');
+    if (inp) {
+      inp.classList.toggle('hidden', !editConditionCustom);
+      if (editConditionCustom && inp.value !== editCondition) inp.value = editCondition;
+    }
+  }
+  document.getElementById('item-condition-chips').addEventListener('click', function (e) {
+    var chip = e.target.closest ? e.target.closest('[data-cond]') : null;
+    if (!chip) return;
+    var v = chip.getAttribute('data-cond') || '';
+    if (v === '__custom') {
+      editConditionCustom = true;
+      if (isConditionGrade(editCondition)) editCondition = '';
+      renderCondition();
+      var inp = document.getElementById('item-condition-custom');
+      if (inp) inp.focus();
+      return;
+    }
+    editConditionCustom = false;
+    editCondition = v;
+    renderCondition();
+  });
+  document.getElementById('item-condition-custom').addEventListener('input', function () {
+    editCondition = this.value;
   });
   document.getElementById('item-cat-chips').addEventListener('click', function (e) {
     var chip = e.target.closest ? e.target.closest('[data-cat]') : null;
@@ -1151,9 +1228,12 @@
     editVariants = [];
     editFocal = '';
     editClosetCat = '';
+    editCondition = '';
+    editConditionCustom = false;
     renderThumbs();
     renderVariantRows();
     renderClosetSection();
+    renderCondition();
   }
   document.getElementById('item-clear').addEventListener('click', clearForm);
 
@@ -1220,9 +1300,13 @@
         hidden: document.getElementById('item-hidden').checked,
         focal: editFocal || null
       };
-      // Only a closet piece carries a Closet-page section. Any
-      // other piece never writes the closet_cat key at all.
-      if (isClosetCat(row.category)) row.closet_cat = editClosetCat || null;
+      // Only a closet piece carries a Closet-page section or
+      // a condition grade. Any other piece never writes the
+      // closet_cat or condition keys at all.
+      if (isClosetCat(row.category)) {
+        row.closet_cat = editClosetCat || null;
+        row.condition = String(editCondition || '').trim() || null;
+      }
       // No sort in the row on purpose: ordering is set ONLY by
       // dragging / the move buttons in Your pieces. An edit leaves
       // the piece's saved sort untouched, and a brand-new piece is
@@ -1433,6 +1517,8 @@
     document.getElementById('item-price').value = it.price || '';
     document.getElementById('item-category').value = it.category || CATS[0];
     editClosetCat = canonClosetCat(it.closet_cat);
+    editCondition = String(it.condition || '').trim();
+    editConditionCustom = !!editCondition && !isConditionGrade(editCondition);
     renderCatChips();
     document.getElementById('item-sizes').value = it.sizes || '';
     document.getElementById('item-details').value = it.details || '';
@@ -1460,6 +1546,7 @@
     if (!('hidden' in row)) row.hidden = false;
     if (!('focal' in row)) row.focal = null;
     if (!('closet_cat' in row)) row.closet_cat = null;
+    if (!('condition' in row)) row.condition = null;
     row.id = it.id;
     return row;
   }

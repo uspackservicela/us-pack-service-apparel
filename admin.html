@@ -7,7 +7,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="admin-icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Apparel Admin">
-<link rel="stylesheet" href="style.css?v=45">
+<link rel="stylesheet" href="style.css?v=47">
 <link rel="stylesheet" href="admin.css?v=4">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=30"></script>
@@ -217,6 +217,13 @@
         <div class="chip-row" id="item-closet-chips"></div>
         <p class="note hidden" id="closet-cat-paste-note">Closet sections need the one-time closet-cat paste (SQL Editor — paste closet-cat.txt and tap Run). Until it is run, Publish will stop and remind you if a section is picked.</p>
       </div>
+      <div class="form-group hidden" id="condition-group">
+        <h3>Condition</h3>
+        <label>The piece's grade — tap one. Grades only: New, Excellent, Worn. Anything else (a brand tag, what it comes with) belongs in the Details notes, never in the grade.</label>
+        <div class="chip-row" id="item-condition-chips"></div>
+        <input id="item-condition-custom" type="text" class="hidden" placeholder="Type the condition instead" style="margin-top:10px">
+        <p class="note hidden" id="condition-paste-note">Condition grades need the one-time closet-condition paste (SQL Editor — paste closet-condition.txt and tap Run). Until it is run, Publish will stop and remind you if a grade is picked.</p>
+      </div>
       <div class="form-group">
         <h3>Photos</h3>
         <label>Photos + videos — drag the thumbnails to reorder; the first photo is the cover</label>
@@ -259,6 +266,6 @@
     </div>
   </div>
 </div>
-<script src="admin.js?v=40"></script>
+<script src="admin.js?v=41"></script>
 </body>
 </html>

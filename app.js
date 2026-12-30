@@ -986,6 +986,20 @@
     } else {
       colEl.innerHTML = '';
     }
+    // A Closet piece's condition grade gets its own labeled row
+    // in the same filled-bubble style as Color and Size above -
+    // a settled fact about a one-of-one piece, never a picker.
+    // The grade lives in its own column (the closet-condition
+    // paste); the Details text no longer carries it as a typed
+    // sentence. No grade set: the row stays empty, as before.
+    var condEl = document.getElementById('modal-condition');
+    if (condEl) {
+      var condVal = String(item.condition || '').trim();
+      condEl.innerHTML = condVal
+        ? '<span class="size-label">Condition:</span>' +
+          '<span class="size-chip on static">' + esc(condVal) + '</span>'
+        : '';
+    }
     document.getElementById('modal-error').classList.add('hidden');
     var addBtn = document.getElementById('modal-add');
     addBtn.disabled = !!item.sold_out;
