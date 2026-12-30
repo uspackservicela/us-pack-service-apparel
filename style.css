@@ -3,6 +3,14 @@
   --paper:#FFFFFF; --paper2:#F4F4F4; --ink:#141210; --ink2:#5c554a;
   --orange:#e8641e; --orange2:#f49a2a; --line:#141210; --bar:#0d0c0a;
   --field:#FFFFFF; --cell-line:#E4E4E4;
+  --chip-bg:#FFFFFF; --chip-ink:#141210; --chip-line:#141210; --chip-hover:#F4F4F4;
+  --chip-on-bg:#141210; --chip-on-ink:#FFFFFF; --chip-on-line:#141210;
+  /* orange used as a FILL behind white text/badges. --orange itself
+     lightens in the dark theme (it doubles as orange text on dark,
+     where lighter reads better) - but white text on the lighter
+     orange drops to ~2.96:1, below the light theme's own 3.35:1.
+     Fills keep the deep orange in both themes via this token. */
+  --orange-fill:#e8641e;
   --slab:'Alfa Slab One', 'Arial Black', Arial, sans-serif;
   --sans:'Archivo', Arial, Helvetica, sans-serif;
   color-scheme:light;
@@ -17,6 +25,9 @@
 [data-theme="dark"]{
   --paper:#14110d; --paper2:#1f1b14; --ink:#f3ede2; --ink2:#b3a893;
   --orange:#ef7226; --line:#f2ead9; --field:#1f1b14; --cell-line:#37332a;
+  --chip-bg:#1f1b14; --chip-ink:#f3ede2; --chip-line:#4a4436; --chip-hover:#2a251b;
+  --chip-on-bg:#f3ede2; --chip-on-ink:#141210; --chip-on-line:#f3ede2;
+  --orange-fill:#e8641e;
   color-scheme:dark;
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -53,7 +64,7 @@ a{color:var(--ink)}
 .icon-btn{background:transparent;border:0;color:#fff;cursor:pointer;padding:8px;display:flex;
   align-items:center;justify-content:center;border-radius:50%;position:relative}
 .icon-btn:hover{background:#262019;color:var(--orange2)}
-.cart-badge{position:absolute;top:1px;right:1px;background:var(--orange);color:#fff;
+.cart-badge{position:absolute;top:1px;right:1px;background:var(--orange-fill);color:#fff;
   font-size:10px;font-weight:900;min-width:17px;height:17px;border-radius:999px;
   display:flex;align-items:center;justify-content:center;padding:0 4px;line-height:1}
 
@@ -107,7 +118,7 @@ a{color:var(--ink)}
 .cart-qty{display:flex;align-items:center;gap:10px;margin-top:9px}
 .cart-qty button{width:26px;height:26px;border-radius:50%;border:2px solid #3a342a;background:transparent;
   color:#fff;font-size:15px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.cart-qty button:hover{border-color:var(--orange);background:var(--orange)}
+.cart-qty button:hover{border-color:var(--orange-fill);background:var(--orange-fill)}
 .cart-qty span{font-weight:800;font-size:14px;min-width:16px;text-align:center}
 .cart-side{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between}
 .cart-remove{background:transparent;border:0;color:#cfc6b4;font-size:21px;line-height:1;cursor:pointer;padding:0 2px}
@@ -142,10 +153,10 @@ a{color:var(--ink)}
 .btn{font-family:var(--sans);font-weight:900;letter-spacing:.08em;text-transform:uppercase;
   font-size:13px;padding:14px 22px;text-decoration:none;border:2px solid var(--ink);cursor:pointer;display:inline-block;background:transparent;color:var(--ink)}
 .btn-dark{background:var(--ink);color:var(--paper)}
-.btn-dark:hover{background:var(--orange);border-color:var(--orange);color:#fff}
+.btn-dark:hover{background:var(--orange-fill);border-color:var(--orange-fill);color:#fff}
 .btn-line{background:transparent;color:var(--ink)}
 .btn-line:hover{background:var(--paper2)}
-.btn-orange{background:var(--orange);border-color:var(--orange);color:#fff}
+.btn-orange{background:var(--orange-fill);border-color:var(--orange-fill);color:#fff}
 .btn-orange:hover{background:var(--orange2);border-color:var(--orange2)}
 .btn-block{display:block;text-align:center;margin-top:16px}
 /* full-bleed banner: the band runs edge to edge in the poster sky's own
@@ -191,12 +202,25 @@ a{color:var(--ink)}
   font-size:13px;color:var(--ink);text-decoration:none;border-bottom:2px solid var(--orange);padding-bottom:2px}
 .view-all:hover{color:var(--orange)}
 
-/* shop filter chips */
+/* shop filter chips - fully tokenized per theme via the --chip-*
+   tokens. Scoped to .chips and spelling out every property the
+   admin .chip rule further down also sets: the admin rule's hard
+   background:#fff used to win the cascade here, so in dark mode the
+   pills kept a white fill while color:var(--ink) flipped near-white
+   - white on white, unreadable. The light values below reproduce
+   the long-standing computed look exactly (white fill, ink text and
+   border, ink-filled active pill); dark gets a lifted dark surface,
+   warm off-white text, a subtle border, and the active pill inverts
+   to the cream fill with dark text. Admin chips live outside .chips
+   and keep the unscoped rule. */
 .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:14px}
-.chip{font-family:var(--sans);font-weight:800;font-size:12px;letter-spacing:.09em;text-transform:uppercase;
-  padding:9px 15px;border:2px solid var(--ink);border-radius:999px;background:transparent;color:var(--ink);cursor:pointer}
-.chip:hover{background:var(--paper2)}
-.chip.on{background:var(--ink);color:var(--paper)}
+.chips .chip{font-family:Arial,Helvetica,sans-serif;font-weight:700;font-size:13px;letter-spacing:.06em;
+  text-transform:uppercase;padding:11px 15px;min-height:44px;border:2px solid var(--chip-line);
+  border-radius:999px;background:var(--chip-bg);color:var(--chip-ink);cursor:pointer;
+  -webkit-tap-highlight-color:transparent}
+.chips .chip:hover{background:var(--chip-hover)}
+.chips .chip.on{background:var(--chip-on-bg);color:var(--chip-on-ink);border-color:var(--chip-on-line)}
+.chips .chip:active{transform:scale(.97)}
 
 /* sections */
 .section{padding:34px 20px;max-width:1200px;margin:0 auto}
@@ -233,7 +257,7 @@ a{color:var(--ink)}
 .tile span{position:absolute;left:0;right:0;bottom:0;display:block;background:rgba(10,9,7,.88);
   color:#fff;font-family:var(--slab);font-weight:400;letter-spacing:.06em;text-transform:uppercase;
   font-size:clamp(16px,2.6vw,22px);padding:10px 12px}
-.tile:hover span,.tile.on span{background:var(--orange);color:#fff}
+.tile:hover span,.tile.on span{background:var(--orange-fill);color:#fff}
 
 /* shop */
 .drop-count{font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);margin-bottom:14px;min-height:16px}
@@ -248,7 +272,7 @@ a{color:var(--ink)}
 .card-price{font-weight:800;font-size:17px;margin-top:3px}
 .card-cat{font-size:11px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--ink2);margin-top:3px}
 .card-colors{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--orange);margin-top:3px}
-.tag{position:absolute;top:8px;left:8px;z-index:2;background:var(--orange);color:#fff;
+.tag{position:absolute;top:8px;left:8px;z-index:2;background:var(--orange-fill);color:#fff;
   font-weight:900;font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:5px 9px}
 /* sold out: no corner tag - the photo itself takes the hit, like the
    orange cargo seal stamped on a package. Slab SOLD in orange ink,
@@ -269,7 +293,7 @@ a{color:var(--ink)}
 #modal-media.soldout .mslide img{filter:grayscale(.5) saturate(.55)}
 /* admin draft preview: a slim orange bar pinned to the bottom of
    the shop while it renders the owner's unpublished draft */
-.preview-bar{position:fixed;left:0;right:0;bottom:0;z-index:200;background:var(--orange);
+.preview-bar{position:fixed;left:0;right:0;bottom:0;z-index:200;background:var(--orange-fill);
   color:#fff;font-weight:900;letter-spacing:.1em;text-transform:uppercase;font-size:12px;
   text-align:center;padding:10px}
 .preview-bar a{color:#fff;text-decoration:underline;margin-left:12px}
@@ -310,7 +334,7 @@ a{color:var(--ink)}
   font-size:clamp(19px,4.4vw,27px);letter-spacing:.05em;text-align:center}
 .cal-arrow{background:transparent;border:2px solid var(--ink);width:38px;height:38px;border-radius:50%;
   font-size:23px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--ink)}
-.cal-arrow:hover{background:var(--orange);border-color:var(--orange);color:#fff}
+.cal-arrow:hover{background:var(--orange-fill);border-color:var(--orange-fill);color:#fff}
 .cal-week,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr)}
 .cal-week span{text-align:center;font-size:11px;font-weight:800;letter-spacing:.14em;
   text-transform:uppercase;color:var(--ink2);padding:7px 0}
@@ -344,7 +368,7 @@ button.cal-cell:hover{background:var(--paper2)}
   border:2px solid var(--ink);border-radius:999px;background:var(--field);color:var(--ink);min-width:0}
 .su-btn{flex:0 0 auto;width:52px;height:52px;border-radius:50%;border:2px solid var(--ink);
   background:var(--ink);color:var(--paper);font-size:22px;line-height:1;cursor:pointer}
-.su-btn:hover{background:var(--orange);border-color:var(--orange)}
+.su-btn:hover{background:var(--orange-fill);border-color:var(--orange-fill)}
 .su-btn:disabled{opacity:.55;cursor:default}
 .su-status{font-weight:700;color:#b3261e;min-height:20px;text-align:center;margin-top:10px}
 .su-success{max-width:520px;margin:0 auto;text-align:center;font-size:18px;font-weight:800;line-height:1.5;
@@ -361,7 +385,7 @@ button.cal-cell:hover{background:var(--paper2)}
 .faq-list summary::-webkit-details-marker{display:none}
 .faq-list summary::before{content:'';flex:0 0 auto;width:17px;height:17px;border:3px solid var(--ink);
   display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1;color:transparent}
-.faq-list details[open ] summary::before{content:'\2713';color:#fff;background:var(--orange);border-color:var(--orange)}
+.faq-list details[open ] summary::before{content:'\2713';color:#fff;background:var(--orange-fill);border-color:var(--orange-fill)}
 .faq-list details[open ] summary{border-bottom:2px solid var(--line)}
 .faq-list p{padding:12px 16px 15px 45px;color:var(--ink2);line-height:1.55}
 
@@ -398,13 +422,13 @@ button.cal-cell:hover{background:var(--paper2)}
 .mnav{position:absolute;top:38%;z-index:3;width:38px;height:38px;border-radius:50%;
   border:2px solid var(--ink);background:rgba(255,255,255,.92);color:#141210;
   font-size:24px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.mnav:hover{background:var(--orange);border-color:var(--orange);color:#fff}
+.mnav:hover{background:var(--orange-fill);border-color:var(--orange-fill);color:#fff}
 .mnav.prev{left:8px}
 .mnav.next{right:8px}
 .mzoom{position:absolute;top:8px;left:8px;z-index:3;width:38px;height:38px;border-radius:50%;
   border:2px solid var(--ink);background:rgba(255,255,255,.92);color:#141210;
   font-size:21px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.mzoom:hover{background:var(--orange);border-color:var(--orange);color:#fff}
+.mzoom:hover{background:var(--orange-fill);border-color:var(--orange-fill);color:#fff}
 .mthumbs{display:flex;gap:8px;padding:10px 12px 2px;overflow-x:auto}
 .mthumb{flex:0 0 auto;width:56px;border:2px solid transparent;background:transparent;padding:0;cursor:pointer}
 .mthumb img{width:56px;height:56px;object-fit:cover;display:block;background:#fff}
@@ -617,7 +641,7 @@ button.cal-cell:hover{background:var(--paper2)}
   font-family:var(--sans);font-weight:900;font-size:12px;letter-spacing:.08em;
   text-transform:uppercase;padding:9px 16px}
 .ptr-pill.show{opacity:1}
-.ptr-pill.armed{background:var(--orange)}
+.ptr-pill.armed{background:var(--orange-fill)}
 
 /* APPEARANCE picker (drawer; the drawer is dark in both themes,
    so these colors are fixed rather than tokenized) */
@@ -628,6 +652,11 @@ button.cal-cell:hover{background:var(--paper2)}
 .theme-seg button{flex:1;background:transparent;border:0;color:#cfc6b4;font-family:var(--sans);
   font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;
   padding:8px 6px;border-radius:999px;cursor:pointer}
-.theme-seg button.on{background:var(--orange);color:#fff}
+.theme-seg button.on{background:var(--orange-fill);color:#fff}
 /* dark-theme lift for the small red status lines (dim on near-black) */
 [data-theme="dark"] .ct-status,[data-theme="dark"] .su-status,[data-theme="dark"] .modal-error{color:#ff7a6e}
+/* install-sheet icon discs: the disc fill is var(--ink), which flips
+   to cream in dark mode, while the glyph stays fixed orange2 -
+   orange on cream washed out (~1.9:1). In dark the disc becomes the
+   deep-orange fill with a white glyph instead. */
+[data-theme="dark"] .install-ic{background:var(--orange-fill);color:#fff}
