@@ -224,8 +224,15 @@ a{color:var(--ink)}
 
 /* sections */
 .section{padding:34px 20px;max-width:1200px;margin:0 auto}
+/* fluid size: the calc term is tuned so the longest title
+   (- SHOP BY DEPARTMENT -, 13.13px wide per 1px of font) stays on
+   one line with its dashes down to ~320px viewports - in-app
+   browsers run narrower than the installed app, where the old
+   24px floor let the closing dash wrap - while 768px and up keep
+   the sizes the old 4.6vw clamp gave (35.3px at 768, 42px cap) */
 .sec-title{font-family:var(--slab);font-weight:400;text-transform:uppercase;text-align:center;
-  font-size:clamp(24px,4.6vw,42px);letter-spacing:.02em;margin-bottom:20px}
+  font-size:clamp(18px,calc(10.75px + 3.2vw),42px);letter-spacing:.02em;margin-bottom:20px;
+  white-space:nowrap}
 .sec-title.left{text-align:left}
 .sec-title.light{color:#fff}
 
