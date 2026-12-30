@@ -389,8 +389,12 @@
       }).then(function () {}, function () {});
     } catch (e) {}
   }
-  document.getElementById('modal-dm').addEventListener('click', function () {
+  document.getElementById('modal-dm').addEventListener('click', function (e) {
     if (!curItem) return;
+    // Same gate as Add to Cart: an unpicked color/size nudges and
+    // stops everything - no IG handoff, no tap logged. (Sold-out
+    // pieces keep their DM-to-Ask flow, which needs no pick.)
+    if (!curItem.sold_out && !modalPickGate()) { e.preventDefault(); return; }
     logOrderTap('dm', curItem.name +
       (curColor ? ' — ' + curColor : '') +
       (curSize ? ' — Size ' + curSize : '') +
@@ -937,22 +941,28 @@
   }
   document.getElementById('qty-minus').addEventListener('click', function () { setQty(curQty - 1); });
   document.getElementById('qty-plus').addEventListener('click', function () { setQty(curQty + 1); });
-  document.getElementById('modal-add').addEventListener('click', function () {
-    if (!curItem || curItem.sold_out) return;
+  // The modal's pick gate, shared by Add to Cart and DM to Order:
+  // an unpicked color or size shows its nudge and returns false.
+  function modalPickGate() {
     if (variantsOf(curItem).length && !curColor) {
       var cerr = document.getElementById('modal-error');
       cerr.textContent = 'Pick a color first';
       cerr.classList.remove('hidden');
       document.getElementById('modal-colors').classList.add('need');
-      return;
+      return false;
     }
     if (sizeOptions(curItem).length && !curSize) {
       var err = document.getElementById('modal-error');
       err.textContent = 'Pick a size first';
       err.classList.remove('hidden');
       document.getElementById('modal-sizes').classList.add('need');
-      return;
+      return false;
     }
+    return true;
+  }
+  document.getElementById('modal-add').addEventListener('click', function () {
+    if (!curItem || curItem.sold_out) return;
+    if (!modalPickGate()) return;
     addToCart(curItem, curSize, curQty, curColor);
     var btn = this;
     btn.disabled = true;
