@@ -806,7 +806,70 @@
     // If every teaser is hidden and no real pieces exist, the whole
     // Accessories section folds away instead of showing an empty rail.
     document.getElementById('accessories').classList.toggle('hidden', acc.length === 0 && teasers.length === 0);
+    renderMystery();
   }
+  // ---------- mystery pack rail ----------
+  // One product, five sizes: the rail is a built-in stage for the
+  // owner's MYSTERY PACK listing, not a product of its own. The
+  // whole section stays hidden until a piece with that exact name
+  // exists in the live feed (hidden pieces are already filtered
+  // out of ITEMS); the moment it exists, the five tier cards show,
+  // each with its own box photo. Tapping a tier opens that piece's
+  // page with the matching colorway already showing - the modal's
+  // slides ARE the colorways, so the existing goSlide steps to it.
+  var MYSTERY_TIERS = [
+    { label: 'Small', price: '$100', img: 'mystery-pack-small.webp', keys: ['small'] },
+    { label: 'Medium', price: '$250', img: 'mystery-pack-medium.webp', keys: ['medium'] },
+    { label: 'Large', price: '$500', img: 'mystery-pack-large.webp', keys: ['large'] },
+    { label: 'XL', price: '$1000', img: 'mystery-pack-xl.webp', keys: ['xl', 'extra large'] },
+    { label: '2X', price: '$2500', img: 'mystery-pack-2x.webp', keys: ['2x'] }
+  ];
+  function mysteryItem() {
+    return ITEMS.filter(function (i) {
+      return String(i.name || '').trim().toUpperCase() === 'MYSTERY PACK';
+    })[0] || null;
+  }
+  function renderMystery() {
+    var sec = document.getElementById('mystery');
+    var rail = document.getElementById('rail-mystery');
+    if (!sec || !rail) return;
+    var item = mysteryItem();
+    sec.classList.toggle('hidden', !item);
+    if (!item) { if (rail.innerHTML) rail.innerHTML = ''; return; }
+    var html = MYSTERY_TIERS.map(function (t, i) {
+      return '<div class="card" data-mystery-tier="' + i + '">' +
+        '<div class="card-photo"><img src="' + t.img + '" alt="" loading="lazy"></div>' +
+        '<div class="card-body"><div class="card-name">' + t.label + '</div>' +
+        '<div class="card-price">' + t.price + '</div>' +
+        '<div class="card-cat">Mystery Pack</div></div></div>';
+    }).join('');
+    if (rail.innerHTML !== html) rail.innerHTML = html;
+  }
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest('[data-mystery-tier]');
+    if (!c) return;
+    var item = mysteryItem();
+    if (!item) return;
+    var ti = parseInt(c.getAttribute('data-mystery-tier'), 10);
+    var tier = MYSTERY_TIERS[ti];
+    openModal(item);
+    // Preselect the tapped tier's colorway when the piece carries
+    // colorways: match by label first (a tier name inside the
+    // colorway's name), then by position when the piece has
+    // exactly one colorway per tier. No match: the page simply
+    // opens on the first colorway, as any other piece does.
+    var vs = variantsOf(item);
+    if (tier && vs.length > 1) {
+      var idx = -1;
+      vs.forEach(function (v, i) {
+        if (idx !== -1) return;
+        var lbl = String(v.label || '').toLowerCase();
+        tier.keys.forEach(function (k) { if (lbl.indexOf(k) !== -1) idx = i; });
+      });
+      if (idx === -1 && vs.length === MYSTERY_TIERS.length) idx = ti;
+      if (idx > 0) goSlide(idx);
+    }
+  });
   // Probe the second-wave accessory photos: when a file loads, its
   // card takes its place in the rail (order preserved by splice slot).
   ACC_MOCKUPS_EXTRA.forEach(function (m, idx) {
