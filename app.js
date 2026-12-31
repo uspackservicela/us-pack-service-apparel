@@ -836,9 +836,25 @@
     var item = mysteryItem();
     sec.classList.toggle('hidden', !item);
     if (!item) { if (rail.innerHTML) rail.innerHTML = ''; return; }
+    // The rail shows the listing's OWN colorway photos - the same
+    // ones the modal steps through - so an admin photo change moves
+    // the front and the product page together. The bundled box
+    // photos remain only as a fallback for a tier with no colorway.
+    var vs = variantsOf(item);
     var html = MYSTERY_TIERS.map(function (t, i) {
+      var img = t.img;
+      if (vs.length) {
+        var match = null;
+        vs.forEach(function (v) {
+          if (match) return;
+          var lbl = String(v.label || '').toLowerCase();
+          t.keys.forEach(function (k) { if (lbl.indexOf(k) !== -1) match = v; });
+        });
+        if (!match && vs.length === MYSTERY_TIERS.length) match = vs[i];
+        if (match && match.image) img = match.image;
+      }
       return '<div class="card" data-mystery-tier="' + i + '">' +
-        '<div class="card-photo"><img src="' + t.img + '" alt="" loading="lazy"></div>' +
+        '<div class="card-photo"><img src="' + img + '" alt="" loading="lazy"></div>' +
         '<div class="card-body"><div class="card-name">' + t.label + '</div>' +
         '<div class="card-price">' + t.price + '</div>' +
         '<div class="card-cat">Mystery Pack</div></div></div>';
