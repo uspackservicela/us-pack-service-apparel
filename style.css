@@ -421,13 +421,13 @@ button.cal-cell:hover{background:var(--paper2)}
 @media(min-width:700px){.modal{align-items:center}}
 /* The card is a flex column sized to the visible viewport (dvh,
    so in-app webviews with shorter viewports count too): the photo
-   stage shrinks first, the body scrolls in the middle if it truly
-   has to, and the order buttons stay pinned to the card's bottom
-   on every screen height. */
+   stage holds a fixed share of the screen, the body scrolls in
+   the middle when it has to, and the order buttons stay pinned
+   to the card's bottom on every screen height. */
 .modal-card{background:var(--paper);width:100%;max-width:560px;max-height:92vh;max-height:92dvh;overflow:hidden;position:relative;border:2px solid var(--line);display:flex;flex-direction:column}
 .modal-x{position:absolute;top:8px;right:8px;z-index:3;width:38px;height:38px;border-radius:50%;
   border:2px solid var(--ink);background:var(--paper);font-size:22px;line-height:1;cursor:pointer}
-.mtrack{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;background:#fff;flex:1 1 auto;min-height:0}
+.mtrack{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;background:#fff;flex:0 0 auto;height:46dvh;max-height:480px;min-height:260px}
 .mslide{min-width:100%;scroll-snap-align:start}
 .mslide img,.mslide video{width:100%;height:100%;aspect-ratio:1/1;object-fit:contain;background:#fff}
 .mslide video{background:#000}
