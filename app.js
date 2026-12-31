@@ -836,13 +836,16 @@
     var item = mysteryItem();
     sec.classList.toggle('hidden', !item);
     if (!item) { if (rail.innerHTML) rail.innerHTML = ''; return; }
-    // The rail shows the listing's OWN colorway photos - the same
-    // ones the modal steps through - so an admin photo change moves
-    // the front and the product page together. The bundled box
-    // photos remain only as a fallback for a tier with no colorway.
+    // The rail mirrors the listing itself: a tier card exists only
+    // while the listing carries that colorway, wearing the
+    // colorway's own photo and price - so an admin edit (new photo,
+    // new price, a tier removed) moves the front and the product
+    // page together. The bundled box photos and prices remain only
+    // as the fallback for a listing with no colorways at all.
     var vs = variantsOf(item);
     var html = MYSTERY_TIERS.map(function (t, i) {
       var img = t.img;
+      var price = t.price;
       if (vs.length) {
         var match = null;
         vs.forEach(function (v) {
@@ -851,12 +854,15 @@
           t.keys.forEach(function (k) { if (lbl.indexOf(k) !== -1) match = v; });
         });
         if (!match && vs.length === MYSTERY_TIERS.length) match = vs[i];
-        if (match && match.image) img = match.image;
+        if (!match) return '';
+        img = match.image;
+        var tail = String(match.label || '').split(' - ').pop().trim();
+        if (tail.charAt(0) === '$') price = tail;
       }
       return '<div class="card" data-mystery-tier="' + i + '">' +
         '<div class="card-photo"><img src="' + img + '" alt="" loading="lazy"></div>' +
         '<div class="card-body"><div class="card-name">' + t.label + '</div>' +
-        '<div class="card-price">' + t.price + '</div>' +
+        '<div class="card-price">' + price + '</div>' +
         '<div class="card-cat">Mystery Pack</div></div></div>';
     }).join('');
     if (rail.innerHTML !== html) rail.innerHTML = html;
