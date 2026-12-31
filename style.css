@@ -419,24 +419,28 @@ button.cal-cell:hover{background:var(--paper2)}
 /* modal */
 .modal{position:fixed;inset:0;background:rgba(13,12,10,.78);z-index:60;display:flex;align-items:flex-end;justify-content:center}
 @media(min-width:700px){.modal{align-items:center}}
-/* The card is a flex column sized to the visible viewport (dvh,
-   so in-app webviews with shorter viewports count too): the photo
-   stage holds a fixed share of the screen, the body scrolls in
-   the middle when it has to, and the order buttons stay pinned
-   to the card's bottom on every screen height. */
-.modal-card{background:var(--paper);width:100%;max-width:560px;max-height:92vh;max-height:92dvh;overflow:hidden;position:relative;border:2px solid var(--line);display:flex;flex-direction:column}
+/* The card is one scrolling sheet, capped at the visible viewport
+   (dvh, so in-app webviews with shorter viewports count too).
+   Nothing inside compresses: the photo stage takes its natural
+   full-width height, the specs and description follow in order,
+   and the sheet scrolls a little when a piece carries a lot of
+   text. The order buttons ride the bottom via their own sticky
+   rule. (Owner's call, Dec 30, 2026: a short scroll beats the
+   squeeze system, which kept collapsing sections onto each
+   other.) */
+.modal-card{background:var(--paper);width:100%;max-width:560px;max-height:92vh;max-height:92dvh;overflow-y:auto;overflow-x:hidden;position:relative;border:2px solid var(--line);display:flex;flex-direction:column}
 .modal-x{position:absolute;top:8px;right:8px;z-index:3;width:38px;height:38px;border-radius:50%;
   border:2px solid var(--ink);background:var(--paper);font-size:22px;line-height:1;cursor:pointer}
-.mtrack{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;background:#fff;flex:0 0 auto;height:46dvh;max-height:480px;min-height:260px}
+.mtrack{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;background:#fff;flex:0 0 auto}
 .mslide{min-width:100%;scroll-snap-align:start}
-.mslide img,.mslide video{width:100%;height:100%;aspect-ratio:1/1;object-fit:contain;background:#fff}
+.mslide img,.mslide video{width:100%;height:auto;aspect-ratio:1/1;object-fit:contain;background:#fff}
 .mslide video{background:#000}
-.mslide .no-photo{aspect-ratio:1/1;height:100%;display:flex;align-items:center;justify-content:center;background:var(--paper2)}
+.mslide .no-photo{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;background:var(--paper2)}
 .mslide .no-photo img{width:55%;opacity:.85}
 .mdots{display:flex;gap:6px;justify-content:center;padding:8px;flex:none}
 .mdot{width:9px;height:9px;border-radius:50%;background:#D9D9D9}
 .mdot.on{background:var(--orange)}
-#modal-media{position:relative;flex:0 10 auto;min-height:0;display:flex;flex-direction:column}
+#modal-media{position:relative;flex:0 0 auto;display:flex;flex-direction:column}
 .mnav{position:absolute;top:38%;z-index:3;width:38px;height:38px;border-radius:50%;
   border:2px solid var(--ink);background:rgba(255,255,255,.92);color:#141210;
   font-size:24px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
@@ -478,7 +482,7 @@ button.cal-cell:hover{background:var(--paper2)}
   border:2px solid var(--ink);background:rgba(255,255,255,.9);color:#141210;font-size:25px;line-height:1;cursor:pointer}
 .lb-hint{position:absolute;bottom:16px;left:0;right:0;text-align:center;color:var(--ink2);
   font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;pointer-events:none}
-.modal-body{padding:16px 18px 0;flex:0 1 auto;min-height:0;overflow-y:auto}
+.modal-body{padding:16px 18px 0;flex:0 0 auto}
 .modal-tags{display:flex;gap:8px;margin-bottom:6px}
 .modal-tags .tag{position:static}
 .modal-body h4{font-weight:900;text-transform:uppercase;font-size:22px}
