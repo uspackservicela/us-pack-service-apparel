@@ -295,18 +295,44 @@
     });
   }
   function mediaOf(item) { return (item.media && item.media.length) ? item.media : []; }
-  // Colorways live on the item as variants: [{label, image}, ...].
+  // Colorways live on the item as variants: [{label, image, images}, ...].
   // One listing per design - the colors are options inside it, not
-  // separate listings. Guarded: items saved before the variants
-  // column existed simply have no colors.
+  // separate listings. A color can carry several shots: images is
+  // the full set, image stays its first shot (the cover the grid,
+  // the cart and the tier rail read). Guarded: items saved before
+  // the variants column existed simply have no colors, and colors
+  // saved with a single photo simply have no images list.
+  function shotsOf(v) {
+    var out = [];
+    var list = (v && Array.isArray(v.images)) ? v.images : [];
+    list.forEach(function (u) {
+      u = String(u || '').trim();
+      if (u && out.indexOf(u) === -1) out.push(u);
+    });
+    if (!out.length && v && v.image) out.push(v.image);
+    return out;
+  }
   function variantsOf(item) {
     var v = (item && item.variants) || [];
     if (!Array.isArray(v)) return [];
-    return v.filter(function (x) { return x && x.label && x.image; });
+    return v.filter(function (x) { return x && x.label && shotsOf(x).length; });
+  }
+  // The MYSTERY PACK's variants are its size tiers, not colors -
+  // the site names them tiers wherever a shopper reads them.
+  function isMysteryPack(item) {
+    return String((item && item.name) || '').trim().toUpperCase() === 'MYSTERY PACK';
+  }
+  function variantWord(item) { return isMysteryPack(item) ? 'tiers' : 'colors'; }
+  // The modal's slides for a colorway piece are every color's
+  // shots laid end to end; this maps a color to its first slide.
+  function firstSlideOf(vs, ci) {
+    var n = 0;
+    for (var i = 0; i < ci; i++) n += shotsOf(vs[i]).length;
+    return n;
   }
   function coverOf(item) {
     var vs = variantsOf(item);
-    if (vs.length) return vs[0].image;
+    if (vs.length) return shotsOf(vs[0])[0] || '';
     var img = mediaOf(item).filter(function (m) { return m.t === 'img'; })[0];
     return img ? img.u : '';
   }
@@ -424,7 +450,7 @@
       var img = coverOf(item);
       if (color) {
         var v = variantsOf(item).filter(function (x) { return x.label === color; })[0];
-        if (v) img = v.image;
+        if (v) img = shotsOf(v)[0] || img;
       }
       cart.push({ id: item.id, name: item.name, price: priceNum(item.price), size: size, color: color, qty: qty, image: img, closet: oneOfOne ? 1 : 0 });
     }
@@ -697,7 +723,7 @@
       '<div class="card-photo">' + photo + stamp + '</div>' +
       '<div class="card-body"><div class="card-name">' + esc(item.name) + '</div>' +
       (item.price ? '<div class="card-price">' + esc(item.price) + '</div>' : '') +
-      (vcount > 1 ? '<div class="card-colors">+' + vcount + ' colors</div>' : '') +
+      (vcount > 1 ? '<div class="card-colors">+' + vcount + ' ' + variantWord(item) + '</div>' : '') +
       (item.category ? '<div class="card-cat">' + esc(catDisplay(item.category)) + '</div>' : '') +
       '</div></div>';
   }
@@ -855,7 +881,7 @@
         });
         if (!match && vs.length === MYSTERY_TIERS.length) match = vs[i];
         if (!match) return '';
-        img = match.image;
+        img = shotsOf(match)[0] || img;
         var tail = String(match.label || '').split(' - ').pop().trim();
         if (tail.charAt(0) === '$') price = tail;
       }
@@ -889,7 +915,7 @@
         tier.keys.forEach(function (k) { if (lbl.indexOf(k) !== -1) idx = i; });
       });
       if (idx === -1 && vs.length === MYSTERY_TIERS.length) idx = ti;
-      if (idx > 0) goSlide(idx);
+      if (idx > 0) goSlide(firstSlideOf(vs, idx));
     }
   });
   // Probe the second-wave accessory photos: when a file loads, its
@@ -905,6 +931,7 @@
 
   // ---------- modal + zoom lightbox ----------
   var curMedia = [];
+  var curSlideColor = []; // per slide: which color index it belongs to (colorway pieces)
   var curIdx = 0;
   var curItem = null;
   var curSize = null;
@@ -969,16 +996,18 @@
     if (th) for (var j = 0; j < th.children.length; j++) th.children[j].classList.toggle('on', j === curIdx);
     var z = document.getElementById('mzoom');
     if (z) z.style.display = (curMedia[curIdx] && curMedia[curIdx].t === 'img') ? 'flex' : 'none';
-    // Colorway pieces: the slides ARE the colors, so whichever slide
-    // is showing is the selected color - keep the chips in step.
+    // Colorway pieces: every slide belongs to a color, so whichever
+    // color the showing slide belongs to is the selected color -
+    // keep the chips in step.
     var vs = variantsOf(curItem);
-    if (vs.length && vs[curIdx]) {
-      curColor = vs[curIdx].label;
+    var sci = curSlideColor[curIdx];
+    if (vs.length && sci !== undefined && vs[sci]) {
+      curColor = vs[sci].label;
       var cc = document.getElementById('modal-colors');
       if (cc) for (var k = 0; k < cc.children.length; k++) {
         var ci = cc.children[k].getAttribute ? cc.children[k].getAttribute('data-color') : null;
         if (ci !== null && ci !== undefined) {
-          cc.children[k].classList.toggle('on', parseInt(ci, 10) === curIdx);
+          cc.children[k].classList.toggle('on', parseInt(ci, 10) === sci);
         }
       }
     }
@@ -996,10 +1025,21 @@
     if (curSeqIdx === -1) { curSeq = [item]; curSeqIdx = 0; }
     curItem = item; // set first: syncModalUI reads it during setup
     var vs = variantsOf(item);
-    // Colorway pieces get one slide per color, so tapping a color
-    // and swiping the photos are the same gesture. The first color
-    // is preselected.
-    curMedia = vs.length ? vs.map(function (v) { return { t: 'img', u: v.image }; }) : mediaOf(item);
+    // Colorway pieces get one slide per shot, the colors laid end
+    // to end: swiping walks a color's shots and then steps into
+    // the next color, and tapping a color jumps to its first shot.
+    // The first color is preselected.
+    curSlideColor = [];
+    curMedia = vs.length ? (function () {
+      var out = [];
+      vs.forEach(function (v, ci) {
+        shotsOf(v).forEach(function (u) {
+          curSlideColor.push(ci);
+          out.push({ t: 'img', u: u });
+        });
+      });
+      return out;
+    })() : mediaOf(item);
     curIdx = 0;
     curColor = vs.length ? vs[0].label : null;
     var media = curMedia;
@@ -1014,12 +1054,21 @@
     var multi = media.length > 1;
     var thumbs = '';
     if (multi) {
+      var shotSeen = {};
       thumbs = '<div class="mthumbs" id="mthumbs">' + media.map(function (m, i) {
         var pic = m.t === 'vid'
           ? '<span class="mthumb-vid">&#9654;</span>'
           : '<img src="' + esc(m.u) + '" alt="">';
+        var lbl;
+        if (vs.length) {
+          var sci = curSlideColor[i];
+          shotSeen[sci] = (shotSeen[sci] || 0) + 1;
+          lbl = shotSeen[sci] === 1 ? esc(vs[sci].label) : String(shotSeen[sci]);
+        } else {
+          lbl = angleLabel(i);
+        }
         return '<button class="mthumb' + (i === 0 ? ' on' : '') + '" data-thumb="' + i + '">' + pic +
-          '<span class="mthumb-label">' + (vs.length ? esc(vs[i].label) : angleLabel(i)) + '</span></button>';
+          '<span class="mthumb-label">' + lbl + '</span></button>';
       }).join('') + '</div>';
     }
     document.getElementById('modal-media').innerHTML =
@@ -1104,7 +1153,7 @@
     var colEl = document.getElementById('modal-colors');
     colEl.classList.remove('need');
     if (vs.length > 1) {
-      colEl.innerHTML = '<span class="size-label">Color:</span>' + vs.map(function (v, i) {
+      colEl.innerHTML = '<span class="size-label">' + (isMysteryPack(item) ? 'Tier:' : 'Color:') + '</span>' + vs.map(function (v, i) {
         return '<button class="size-chip' + (i === 0 ? ' on' : '') + '" data-color="' + i + '">' + esc(v.label) + '</button>';
       }).join('');
     } else if (detColor) {
@@ -1204,7 +1253,7 @@
     if (vs[idx]) curColor = vs[idx].label;
     document.getElementById('modal-error').classList.add('hidden');
     document.getElementById('modal-colors').classList.remove('need');
-    goSlide(idx);
+    goSlide(firstSlideOf(vs, idx));
   });
   function setQty(n) {
     curQty = Math.max(1, Math.min(9, n));
@@ -1217,7 +1266,7 @@
   function modalPickGate() {
     if (variantsOf(curItem).length && !curColor) {
       var cerr = document.getElementById('modal-error');
-      cerr.textContent = 'Pick a color first';
+      cerr.textContent = isMysteryPack(curItem) ? 'Pick a tier first' : 'Pick a color first';
       cerr.classList.remove('hidden');
       document.getElementById('modal-colors').classList.add('need');
       return false;

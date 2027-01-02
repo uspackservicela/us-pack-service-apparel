@@ -147,3 +147,14 @@
   .admin-wrap{max-width:1200px}
   .items-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
 }
+
+/* A color's shots strip in the variant editor: every shot the
+   color carries, the first tagged as its cover, each removable. */
+.var-shots{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.var-shot{position:relative;display:inline-block}
+.var-shot img{width:72px;height:72px;object-fit:cover;border-radius:8px;display:block}
+.var-shot-tag{position:absolute;left:0;bottom:0;background:rgba(0,0,0,.72);color:#fff;
+  font:700 9px/1 Archivo,system-ui,sans-serif;letter-spacing:.08em;padding:3px 5px;border-radius:0 6px 0 8px}
+.var-shot-x{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;
+  border:none;background:#ff4d00;color:#fff;font-size:15px;line-height:1;cursor:pointer;padding:0}
+.var-shot-x.armed{background:#c00}

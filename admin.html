@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="admin-icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Apparel Admin">
 <link rel="stylesheet" href="style.css?v=51">
-<link rel="stylesheet" href="admin.css?v=5">
+<link rel="stylesheet" href="admin.css?v=6">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=30"></script>
 </head>
@@ -247,7 +247,7 @@
         <label>Sizes / options (comma separated - as many as you need)</label>
         <input id="item-sizes" type="text" placeholder="S, M, L, XL - or iPhone 17, iPhone 17 Pro, iPhone 17 Pro Max">
         <label>Colors (optional)</label>
-        <p class="note" style="margin-top:0">Only for the SAME piece in more than one color - the colors live inside the one listing, and the shopper picks on the piece's page. The first color is the cover photo. For each color: name it, then pick one of the piece's photos above, paste a photo link, or upload a new photo. Leave this empty for a one-color piece.</p>
+        <p class="note" style="margin-top:0">Only for the SAME piece in more than one color - the colors live inside the one listing, and the shopper picks on the piece's page. The first color's first shot is the cover photo. For each color: name it, then add as many shots as you want - pick from the piece's photos above, paste a photo link, or upload a new photo; shoppers swipe through that color's shots on the piece's page. Leave this empty for a one-color piece.</p>
         <div id="variant-rows"></div>
         <button type="button" class="btn btn-line btn-small" id="variant-add" style="margin-top:10px">Add a color</button>
       </div>
@@ -266,6 +266,6 @@
     </div>
   </div>
 </div>
-<script src="admin.js?v=44"></script>
+<script src="admin.js?v=45"></script>
 </body>
 </html>

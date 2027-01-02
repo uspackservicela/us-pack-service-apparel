@@ -511,8 +511,19 @@
           if (v.image && v.image.indexOf('data:') === 0) {
             jobs.push(uploadDataUrl(v.image).then(function (url) { v.image = url; }));
           }
+          (v.images || []).forEach(function (u, j) {
+            if (u && u.indexOf('data:') === 0) {
+              jobs.push(uploadDataUrl(u).then(function (url) { v.images[j] = url; }));
+            }
+          });
         });
-        return Promise.all(jobs).then(function () { return out; });
+        return Promise.all(jobs).then(function () {
+          // image stays the first shot, whatever the uploads did.
+          (out.variants || []).forEach(function (v) {
+            if (v.images && v.images.length) v.image = v.images[0];
+          });
+          return out;
+        });
       }
       function prepRow(row, keepSort) {
         var r = {};
@@ -1027,93 +1038,125 @@
   });
 
   // ---------- item colors (variants) ----------
-  // The storefront reads item.variants as [{label, image}, ...]:
-  // one listing per design, the colors are options inside it. The
-  // first color's photo is the shop-grid cover, and on the piece's
-  // page the photos ARE the colors. This editor is where colors are
-  // written - before it existed they could only be set by a SQL
-  // paste, and saving a piece here simply left them untouched.
-  // A color's photo is a plain link, the same kind the storefront
-  // puts in an <img src>: one of the piece's own photos (picked from
-  // the list, which is fed by the Photos picker above), a pasted
-  // link, or a new photo uploaded from the color row itself - that
-  // upload also joins the piece's photos.
+  // The storefront reads item.variants as [{label, image, images}, ...]:
+  // one listing per design, the colors are options inside it. Each
+  // color carries as many shots as the owner gives it (images);
+  // image stays the first shot, which is the shop-grid cover when
+  // the color is first. This editor is where colors are written -
+  // before it existed they could only be set by a SQL paste, and
+  // saving a piece here simply left them untouched.
+  // A color's shots are plain links, the same kind the storefront
+  // puts in an <img src>: the piece's own photos (picked from the
+  // list, which is fed by the Photos picker above), pasted links,
+  // or new photos uploaded from the color row itself - those
+  // uploads also join the piece's photos.
   var editVariants = [];
+  function shotsOfRow(x) {
+    var out = [];
+    var list = (x && Array.isArray(x.images)) ? x.images : [];
+    list.forEach(function (u) {
+      u = String(u || '').trim();
+      if (u && out.indexOf(u) === -1) out.push(u);
+    });
+    if (!out.length && x && x.image) out.push(String(x.image).trim());
+    return out;
+  }
   function variantsFromItem(item) {
     var v = (item && item.variants) || [];
     if (!Array.isArray(v)) return [];
     return v.map(function (x) {
-      return { label: (x && x.label) || '', image: (x && x.image) || '' };
+      var shots = shotsOfRow(x);
+      return { label: (x && x.label) || '', image: shots[0] || '', images: shots };
     });
   }
   // Rows become the saved variants: order is kept (first row is the
   // cover), names and links are trimmed, and a row missing either
-  // its name or its photo is skipped - the storefront would ignore
-  // it anyway. No complete rows = variants [], and the piece shows
-  // with no color picker.
+  // its name or all its shots is skipped - the storefront would
+  // ignore it anyway. No complete rows = variants [], and the piece
+  // shows with no color picker.
   function collectVariants(rows) {
     var out = [];
     (rows || []).forEach(function (r) {
       var label = String((r && r.label) || '').trim();
-      var image = String((r && r.image) || '').trim();
-      if (label && image) out.push({ label: label, image: image });
+      var shots = shotsOfRow(r);
+      if (label && shots.length) out.push({ label: label, image: shots[0], images: shots });
     });
     return out;
   }
-  function variantPhotoOptions(current) {
+  // Add a shot to a color row (never twice) and keep image synced
+  // to the first shot.
+  function addShot(idx, url) {
+    var v = editVariants[idx];
+    if (!v || !url) return;
+    v.images = shotsOfRow(v);
+    if (v.images.indexOf(url) === -1) v.images.push(url);
+    v.image = v.images[0] || '';
+  }
+  function variantPhotoOptions() {
     var seen = {};
-    var opts = ['<option value="">- pick a photo -</option>'];
+    var opts = ['<option value="">- pick a photo to add -</option>'];
     editMedia.forEach(function (m, i) {
       if (m.t !== 'img' || !m.u || seen[m.u]) return;
       seen[m.u] = true;
-      opts.push('<option value="' + esc(m.u) + '"' + (m.u === current ? ' selected' : '') +
-        '>Photo ' + (i + 1) + ' - ' + esc(m.u.split('/').pop()) + '</option>');
+      opts.push('<option value="' + esc(m.u) + '">' +
+        'Photo ' + (i + 1) + ' - ' + esc(m.u.split('/').pop()) + '</option>');
     });
-    if (current && !seen[current]) {
-      opts.push('<option value="' + esc(current) + '" selected>Current color photo - ' +
-        esc(current.split('/').pop()) + '</option>');
-    }
     return opts.join('');
   }
   function renderVariantRows() {
     var box = document.getElementById('variant-rows');
     if (!box) return;
     box.innerHTML = editVariants.map(function (v, i) {
-      var thumb = v.image
-        ? '<a class="card-thumb" href="' + esc(v.image) + '" target="_blank" rel="noopener">' +
-          '<img class="edit-thumb-lg" src="' + esc(v.image) + '" alt=""></a>'
+      var shots = shotsOfRow(v);
+      var thumb = shots.length
+        ? '<a class="card-thumb" href="' + esc(shots[0]) + '" target="_blank" rel="noopener">' +
+          '<img class="edit-thumb-lg" src="' + esc(shots[0]) + '" alt=""></a>'
         : '<div class="edit-thumb-lg thumb-empty">No photo yet</div>';
+      var strip = shots.length
+        ? '<div class="var-shots">' + shots.map(function (u, j) {
+            return '<span class="var-shot"><img src="' + esc(u) + '" alt="">' +
+              (j === 0 ? '<span class="var-shot-tag">COVER</span>' : '') +
+              '<button type="button" class="var-shot-x" data-var-shot-del="' + i + ':' + j + '" aria-label="Remove this shot">&times;</button></span>';
+          }).join('') + '</div>'
+        : '';
       return '<div class="edit-card var-card">' + thumb +
         '<div class="card-fields">' +
-        '<p class="tile-source">Color ' + (i + 1) + (i === 0 ? ' - cover photo' : '') + '</p>' +
+        '<p class="tile-source">Color ' + (i + 1) + (i === 0 ? ' - first color, its first shot is the shop cover' : '') + '</p>' +
         '<label>Color name</label>' +
         '<input type="text" data-var-label="' + i + '" value="' + esc(v.label) + '" placeholder="Color name - e.g. Rust">' +
-        '<label>Photo link - you don\'t need to type here; picking or uploading fills it in</label>' +
-        '<input type="text" data-var-image="' + i + '" value="' + esc(v.image) + '" placeholder="Photo link (or pick / upload below)">' +
-        '<label>Use one of this piece\'s photos</label>' +
-        '<select data-var-pick="' + i + '">' + variantPhotoOptions(v.image) + '</select>' +
+        '<label>Shots for this color - add as many as you want; shoppers swipe through them</label>' +
+        strip +
+        '<label>Add one of this piece\'s photos</label>' +
+        '<select data-var-pick="' + i + '">' + variantPhotoOptions() + '</select>' +
+        '<label>Or paste a photo link to add</label>' +
+        '<input type="text" data-var-image="' + i + '" value="" placeholder="Photo link - adding fills the shots above">' +
         '<input type="file" accept="image/*" data-var-file="' + i + '">' +
-        '<button type="button" class="btn btn-line card-btn" data-var-upload="' + i + '">Upload + use this photo</button>' +
+        '<button type="button" class="btn btn-line card-btn" data-var-upload="' + i + '">Upload + add this photo</button>' +
         '<button type="button" class="btn btn-danger card-btn" data-var-del="' + i + '">Remove this color</button>' +
         '</div></div>';
     }).join('') || '<p class="note">No colors - this piece shows as a single color.</p>';
   }
   document.getElementById('variant-rows').addEventListener('input', function (e) {
     var li = e.target.getAttribute('data-var-label');
-    var ii = e.target.getAttribute('data-var-image');
     if (li !== null) editVariants[parseInt(li, 10)].label = e.target.value;
-    if (ii !== null) editVariants[parseInt(ii, 10)].image = e.target.value;
   });
   document.getElementById('variant-rows').addEventListener('change', function (e) {
     var pi = e.target.getAttribute('data-var-pick');
     if (pi !== null) {
       if (e.target.value) {
-        editVariants[parseInt(pi, 10)].image = e.target.value;
+        addShot(parseInt(pi, 10), e.target.value);
         renderVariantRows();
       }
       return;
     }
-    if (e.target.getAttribute('data-var-image') !== null) renderVariantRows();
+    var ii = e.target.getAttribute('data-var-image');
+    if (ii !== null) {
+      var url = String(e.target.value || '').trim();
+      if (url) {
+        addShot(parseInt(ii, 10), url);
+        renderVariantRows();
+      }
+    }
   });
   document.getElementById('variant-rows').addEventListener('click', function (e) {
     var up = e.target.getAttribute('data-var-upload');
@@ -1122,7 +1165,7 @@
       var card = e.target.closest('.var-card');
       var input = card ? card.querySelector('[data-var-file]') : null;
       if (!input || !input.files || !input.files.length) {
-        say('Pick a photo for this color first, then tap Upload + use this photo.');
+        say('Pick a photo for this color first, then tap Upload + add this photo.');
         return;
       }
       var f = input.files[0];
@@ -1135,17 +1178,30 @@
       uploadStagedFile(f).then(function (res) {
         btn.disabled = false;
         trackStagedUpload(res.path);
-        editVariants[idx].image = res.u;
+        addShot(idx, res.u);
         if (!editMedia.some(function (m) { return m.u === res.u; })) {
           editMedia.push({ t: 'img', u: res.u });
           renderThumbs();
         }
         renderVariantRows();
-        say('Color photo added - it is also in the piece\'s photos above. It goes live when you publish the piece.');
+        say('Shot added to this color - it is also in the piece\'s photos above. It goes live when you publish the piece.');
       }, function (err) {
         btn.disabled = false;
         say(uploadErrorText(err));
       });
+      return;
+    }
+    var shotDel = e.target.getAttribute('data-var-shot-del');
+    if (shotDel !== null) {
+      if (!armDelete(e.target, 'shot:' + shotDel, '×')) return;
+      var parts = shotDel.split(':');
+      var row = editVariants[parseInt(parts[0], 10)];
+      if (row) {
+        row.images = shotsOfRow(row);
+        row.images.splice(parseInt(parts[1], 10), 1);
+        row.image = row.images[0] || '';
+      }
+      renderVariantRows();
       return;
     }
     var del = e.target.getAttribute('data-var-del');
@@ -1156,7 +1212,7 @@
     }
   });
   document.getElementById('variant-add').addEventListener('click', function () {
-    editVariants.push({ label: '', image: '' });
+    editVariants.push({ label: '', image: '', images: [] });
     renderVariantRows();
   });
   renderVariantRows();
